@@ -266,8 +266,12 @@ async def test_held_calls(
 
 
 async def test_approval_timeout(
-    upstream: SimpleNamespace, proxy_factory: Callable[..., SimpleNamespace]
+    upstream: SimpleNamespace,
+    proxy_factory: Callable[..., SimpleNamespace],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Keep the hung-handler backstop test fast; normal grace is covered separately.
+    monkeypatch.setattr("agentwall.proxy.relay.APPROVAL_GRACE_S", 0.01)
     proxy = proxy_factory(
         upstream.url,
         StubInspector(call=decision(Verdict.HOLD)),
@@ -282,6 +286,27 @@ async def test_approval_timeout(
     assert event["action"] == "expired"
     assert event["latency_ms"] >= 20
     assert upstream.calls == []
+
+
+async def test_approval_grace_allows_handler_to_return_its_own_answer(
+    upstream: SimpleNamespace,
+    proxy_factory: Callable[..., SimpleNamespace],
+) -> None:
+    proxy = proxy_factory(
+        upstream.url,
+        StubInspector(call=decision(Verdict.HOLD)),
+        StubHoldHandler(approve=True, delay=0.25),
+        approval_timeout_s=0.2,
+    )
+    async with raw_session(proxy.url) as client:
+        assert (await call(client, proxy.url))["result"]["content"][0]["text"] == "hello"
+    assert upstream.calls == ["hello"]
+    row = next(
+        row
+        for row in await proxy.store.recent_events()
+        if row["direction"] == "c2s" and row["method"] == "tools/call"
+    )
+    assert row["action"] == "approved"
 
 
 @pytest.mark.parametrize(
@@ -752,8 +777,11 @@ async def test_failure_warnings_contain_only_context_and_exception_type(
     upstream: SimpleNamespace,
     proxy_factory: Callable[..., SimpleNamespace],
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
     failure: str,
 ) -> None:
+    if failure == "approval_timeout":
+        monkeypatch.setattr("agentwall.proxy.relay.APPROVAL_GRACE_S", 0.01)
     inspector = StubInspector(
         raises=failure == "inspector",
         delay=1 if failure == "inspect_timeout" else 0,

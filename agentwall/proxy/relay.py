@@ -24,6 +24,7 @@ from agentwall.types import Direction, Layer, Mode, Verdict
 _T = TypeVar("_T")
 logger = logging.getLogger(__name__)
 MAX_MESSAGE_BYTES = 10 * 1024 * 1024
+APPROVAL_GRACE_S = 5.0
 _HOP_HEADERS = frozenset(
     {
         "connection",
@@ -88,7 +89,7 @@ class Relay:
         self, ctx: CallContext, kind: Literal["call", "result"], decision: Decision
     ) -> tuple[bool, bool]:
         try:
-            async with asyncio.timeout(self.config.approval_timeout_s):
+            async with asyncio.timeout(self.config.approval_timeout_s + APPROVAL_GRACE_S):
                 approved = await self.hold_handler.request_approval(
                     ctx, kind, decision, redact_text(f"{kind}: {ctx.tool or 'unknown tool'}")
                 )
