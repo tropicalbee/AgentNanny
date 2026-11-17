@@ -124,6 +124,73 @@ async def test_defaults_timestamp_compact_json_and_action_update(store: AuditSto
     await store.set_action(-1, "denied")
 
 
+async def test_update_decision_finalizes_existing_row_and_appends_redacted_findings(
+    store: AuditStore,
+) -> None:
+    original = Finding(Layer.RULES, "FIRST", "test", Severity.LOW)
+    event_id = await store.record_event(make_event(), [original])
+    before = await store.get_event(event_id)
+    finding = Finding(
+        Layer.RULES,
+        "SEC-002",
+        "secret",
+        Severity.CRITICAL,
+        span="FAKE-CANARY-update-span",
+        reason="found FAKE-CANARY-update-finding",
+    )
+    await store.update_decision(
+        event_id,
+        verdict=Verdict.HOLD,
+        layer=Layer.RULES,
+        reason="found FAKE-CANARY-update-reason",
+        action="denied",
+        latency_ms=12.5,
+        judge_unavailable=True,
+        findings=[finding],
+    )
+    row = await store.get_event(event_id)
+    assert row == {
+        **before,
+        "verdict": "hold",
+        "layer": "rules",
+        "reason": "found [REDACTED:canary]",
+        "action": "denied",
+        "latency_ms": 12.5,
+        "judge_unavailable": 1,
+    }
+    assert len(await store.recent_events()) == 1
+    findings = await store.findings_for(event_id)
+    assert [item["rule_id"] for item in findings] == ["FIRST", "SEC-002"]
+    assert findings[1]["span"] == "[REDACTED:canary]"
+    assert findings[1]["reason"] == "found [REDACTED:canary]"
+    assert finding.span == "FAKE-CANARY-update-span"
+
+
+async def test_update_decision_and_findings_rollback_together(store: AuditStore) -> None:
+    event_id = await store.record_event(make_event())
+    before = await store.get_event(event_id)
+    invalid = Finding(
+        Layer.RULES,
+        "INVALID",
+        "test",
+        Severity.HIGH,
+        confidence=object(),  # type: ignore[arg-type]
+    )
+    with pytest.raises(sqlite3.ProgrammingError):
+        await store.update_decision(
+            event_id,
+            verdict=Verdict.BLOCK,
+            layer=Layer.RULES,
+            reason="test",
+            action="blocked",
+            latency_ms=2.0,
+            judge_unavailable=False,
+            findings=[invalid],
+        )
+    assert await store.get_event(event_id) == before
+    assert await store.findings_for(event_id) == []
+
+
 async def test_recent_events_order_filter_limits_and_ties(store: AuditStore) -> None:
     assert await store.recent_events() == []
     first = await store.record_event(make_event("notes", 10.0))
@@ -299,6 +366,15 @@ async def test_sqlite_work_runs_in_worker_threads(
     try:
         event_id = await audit.record_event(make_event())
         await audit.set_action(event_id, "approved")
+        await audit.update_decision(
+            event_id,
+            verdict=Verdict.BLOCK,
+            layer=Layer.RULES,
+            reason="test",
+            action="blocked",
+            latency_ms=1.0,
+            judge_unavailable=False,
+        )
         await audit.recent_events()
         await audit.get_event(event_id)
         await audit.findings_for(event_id)
@@ -320,6 +396,15 @@ async def test_close_is_idempotent_and_operations_fail_after_close(store: AuditS
         store.recent_events(),
         store.get_event(1),
         store.findings_for(1),
+        store.update_decision(
+            1,
+            verdict=Verdict.BLOCK,
+            layer=Layer.RULES,
+            reason="test",
+            action="blocked",
+            latency_ms=None,
+            judge_unavailable=False,
+        ),
     ):
         with pytest.raises(RuntimeError, match="closed"):
             await operation

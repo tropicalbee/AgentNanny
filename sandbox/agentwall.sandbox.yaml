@@ -1,0 +1,11 @@
+# AgentWall runtime config for the Docker sandbox. Mounted at /config/agentwall.yaml.
+# Inside the container AgentWall listens on all interfaces; compose publishes the port on
+# 127.0.0.1 only, so nothing outside this machine can reach it.
+listen: {host: 0.0.0.0, port: 8765}
+db_path: /data/agentwall.db
+policy_path: /config/policy.yaml
+servers:
+  files: {url: http://benign-files:8000/mcp}
+  notes: {url: http://benign-notes:8000/mcp}
+  calc: {url: http://benign-calc:8000/mcp}
+  fetch: {url: http://benign-fetch:8000/mcp}

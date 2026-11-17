@@ -142,6 +142,51 @@ class AuditStore:
     async def set_action(self, event_id: int, action: str) -> None:
         await asyncio.to_thread(self._set_action, event_id, action)
 
+    async def update_decision(
+        self,
+        event_id: int,
+        *,
+        verdict: Verdict,
+        layer: Layer,
+        reason: str,
+        action: str,
+        latency_ms: float | None,
+        judge_unavailable: bool,
+        findings: Sequence[Finding] = (),
+    ) -> None:
+        findings = tuple(findings)
+
+        def update() -> None:
+            finding_values = [
+                tuple(
+                    redact_text(value) if isinstance(value, str) else value
+                    for value in asdict(finding).values()
+                )
+                for finding in findings
+            ]
+            with self._connection() as conn, conn:
+                conn.execute(
+                    "UPDATE events SET verdict = ?, layer = ?, reason = ?, action = ?, "
+                    "latency_ms = ?, judge_unavailable = ? WHERE id = ?",
+                    (
+                        verdict,
+                        layer,
+                        redact_text(reason),
+                        redact_text(action),
+                        latency_ms,
+                        judge_unavailable,
+                        event_id,
+                    ),
+                )
+                conn.executemany(
+                    "INSERT INTO findings "
+                    "(event_id, layer, rule_id, category, severity, span, field, "
+                    "reason, confidence, uncertain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [(event_id, *finding) for finding in finding_values],
+                )
+
+        await asyncio.to_thread(update)
+
     def _set_action(self, event_id: int, action: str) -> None:
         with self._connection() as conn, conn:
             conn.execute(
