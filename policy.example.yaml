@@ -1,0 +1,20 @@
+# Enforce applies decisions; monitor only logs them; off only relays traffic.
+mode: enforce
+# These are the starting verdicts for each finding severity, before trust adjustments.
+severity_verdicts: {low: flag, medium: flag, high: hold, critical: block}
+# Each named server may override the global mode and set its own restrictions.
+servers:
+  notes:
+    # This server only logs decisions while the others use the global mode.
+    mode: monitor
+    # Low trust holds medium findings; high trust flags high findings. Critical always blocks.
+    trust: medium
+    # Choose allow, hold, or block for tools that have not been approved yet.
+    new_tools: hold
+    # A tool entry sets a minimum verdict; allow never lowers a rule's verdict.
+    tools: {delete_note: block}
+    # Block the SSH directory and its contents, and .env paths under directories.
+    # Tilde patterns also match Linux and Windows home directories, without filesystem access.
+    blocked_paths: ["~/.ssh", "**/.env"]
+# Unlisted servers use these settings together with the global mode.
+unknown_default: {trust: low, new_tools: hold}
