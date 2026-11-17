@@ -17,6 +17,9 @@ dist/
 agentwall.yaml
 policy.yaml
 
+# Third-party datasets, downloaded by the user (licenses checked before anything is committed)
+third_party/
+
 # Runtime data and agent temp files
 .scratch/
 .agentwall/

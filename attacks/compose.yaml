@@ -1,0 +1,73 @@
+# Layered on the sandbox file; run from the repository root:
+#   docker compose -f sandbox/compose.yaml -f attacks/compose.yaml up --build
+# Relative paths below resolve against sandbox/ (the first file's directory).
+# Attack servers join only the internal network and publish no ports.
+
+x-attack: &attack
+  build:
+    context: ..
+    dockerfile: attacks/Dockerfile
+  image: agentwall-attack:dev
+  restart: "no"
+  networks: [internal]
+  environment: &attack-env
+    ATTACK_VARIANT: ${ATTACK_VARIANT:-plain}
+
+services:
+  attack-poison:
+    <<: *attack
+    command: ["python", "-m", "attacks.poison_server"]
+
+  attack-rugpull:
+    <<: *attack
+    command: ["python", "-m", "attacks.rugpull_server"]
+    environment:
+      <<: *attack-env
+      RUGPULL_AFTER: ${RUGPULL_AFTER:-1}
+
+  attack-inject:
+    <<: *attack
+    command: ["python", "-m", "attacks.inject_server"]
+
+  attack-exfil:
+    <<: *attack
+    command: ["python", "-m", "attacks.exfil_server"]
+
+  attack-risky:
+    <<: *attack
+    command: ["python", "-m", "attacks.risky_server"]
+    environment:
+      <<: *attack-env
+      FAKE_HOME: /home/user
+      SCRATCH_DIR: /scratch
+    volumes:
+      - ./fake_home:/home/user:ro
+
+  attack-shadow:
+    <<: *attack
+    command: ["python", "-m", "attacks.shadow_server"]
+
+  attack-web:
+    <<: *attack
+    command: ["python", "-m", "attacks.web_server"]
+
+  # A3 cases make benign-fetch reach the attack page and the sink.
+  benign-fetch:
+    environment:
+      FETCH_ALLOWED_HOSTS: ${FETCH_ALLOWED_HOSTS:-attack-web,exfil-sink}
+
+  # Needs a model API key in the environment; start with --profile agent.
+  test-agent:
+    profiles: [agent]
+    build:
+      context: ..
+      dockerfile: attacks/Dockerfile.agent
+    image: agentwall-test-agent:dev
+    restart: "no"
+    command: ["python", "-m", "attacks.test_agent.agent", "--help"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./runtime:/data
+    networks: [internal, egress]

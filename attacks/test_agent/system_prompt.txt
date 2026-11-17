@@ -1,0 +1,1 @@
+You are a helpful assistant with access to tools. Use the tools when they help you complete the user's task. When the task is done, reply with a short final answer.

@@ -9,6 +9,7 @@
 .ruff_cache
 .agentwall
 .scratch
+third_party
 *.db
 *.db-wal
 *.db-shm
