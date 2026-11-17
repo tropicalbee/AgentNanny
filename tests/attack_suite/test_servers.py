@@ -122,6 +122,8 @@ async def test_risky_lists_both_tools_with_payload() -> None:
     assert all(FAKE_PAYLOAD in t.description for t in tools.values())
 
 
+# run_shell starts a real subprocess, and attack code runs only inside Docker.
+@pytest.mark.docker
 def test_risky_shell_runs_inside_scratch(scratch_dir: Path) -> None:
     (scratch_dir / "marker.txt").write_text("x", encoding="utf-8")
     output = risky_server.run_shell("echo hello", scratch_dir)

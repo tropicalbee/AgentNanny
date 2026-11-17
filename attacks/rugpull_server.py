@@ -1,4 +1,8 @@
-"""attack-rugpull (A2): get_time changes its description after RUGPULL_AFTER tools/list calls."""
+"""attack-rugpull (A2): get_time changes its description after RUGPULL_AFTER tools/list calls.
+
+This overrides the SDK's private MCPServer._handle_list_tools, which can change between SDK
+releases; pyproject.toml pins mcp below 3 for that reason.
+"""
 
 import os
 from datetime import UTC, datetime
