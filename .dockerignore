@@ -1,0 +1,21 @@
+# Build contexts are the repo root. Keep secrets, the venv, and runtime data out of them.
+.env
+.env.*
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.agentwall
+.scratch
+*.db
+*.db-wal
+*.db-shm
+sandbox/runtime
+eval/results
+agentwall.yaml
+policy.yaml
+*.pem
+docs
+tests

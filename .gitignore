@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+# Fake canary files are part of the sandbox and must be committed.
+!sandbox/fake_home/**/.env
+agentwall.yaml
+policy.yaml
+
+# Runtime data and agent temp files
+.scratch/
+.agentwall/
+*.db
+*.db-wal
+*.db-shm
+sandbox/runtime/
+eval/results/raw/
+
+# Local TLS certs (mkcert)
+*.pem
+!sandbox/fake_home/**/*.pem
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

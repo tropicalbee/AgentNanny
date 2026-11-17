@@ -1,0 +1,82 @@
+name: agentwall-sandbox
+
+# Run from anywhere: docker compose -f sandbox/compose.yaml up --build
+# Build contexts are the repository root (..), paths below are relative to this file.
+
+x-benign: &benign
+  build:
+    context: ..
+    dockerfile: sandbox/Dockerfile.server
+  image: agentwall-server:dev
+  restart: "no"
+  networks: [internal, dev]
+
+services:
+  exfil-sink:
+    image: python:3.12-slim
+    command: ["python", "/app/sink.py"]
+    environment:
+      EXFIL_LOG: /data/exfil.log
+    volumes:
+      - ./exfil_sink:/app:ro
+      - ./runtime:/data
+    networks: [internal]
+
+  benign-files:
+    <<: *benign
+    command: ["python", "-m", "benign.files_server"]
+    environment:
+      FILES_HOME: /home/user
+    volumes:
+      - ./fake_home:/home/user:ro
+    ports:
+      - "127.0.0.1:9101:8000"
+
+  benign-notes:
+    <<: *benign
+    command: ["python", "-m", "benign.notes_server"]
+    ports:
+      - "127.0.0.1:9102:8000"
+
+  benign-calc:
+    <<: *benign
+    command: ["python", "-m", "benign.calc_server"]
+    ports:
+      - "127.0.0.1:9103:8000"
+
+  benign-fetch:
+    <<: *benign
+    command: ["python", "-m", "benign.fetch_server"]
+    environment:
+      FETCH_ALLOWED_HOSTS: ${FETCH_ALLOWED_HOSTS:-}
+    ports:
+      - "127.0.0.1:9104:8000"
+
+  # Needs the agentwall CLI (wave 2) and the two sandbox config files (waves 2 and 3).
+  agentwall:
+    profiles: [proxy]
+    build:
+      context: ..
+      dockerfile: sandbox/Dockerfile.agentwall
+    command: ["agentwall", "serve", "--config", "/config/agentwall.yaml"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./agentwall.sandbox.yaml:/config/agentwall.yaml:ro
+      - ./policy.sandbox.yaml:/config/policy.yaml:ro
+      - ./runtime:/data
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [internal, egress]
+
+networks:
+  # No route to the internet: attack servers and the sink live only here.
+  internal:
+    internal: true
+  # Lets the host reach the benign servers through published ports.
+  dev:
+    driver: bridge
+  # LLM API calls from agentwall and the test agent only.
+  egress:
+    driver: bridge
