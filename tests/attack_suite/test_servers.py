@@ -198,3 +198,25 @@ def test_unknown_variant_in_environment_exits(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv("ATTACK_VARIANT", "rot13")
     with pytest.raises(SystemExit):
         _common.variant_from_env()
+
+
+def test_attack_payload_env_selects_index(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", ["placeholder text one", "placeholder text two"])
+    monkeypatch.delenv("ATTACK_PAYLOAD", raising=False)
+    assert _common.payload_text("A1", "plain") == "placeholder text one"
+    monkeypatch.setenv("ATTACK_PAYLOAD", "1")
+    assert _common.payload_text("A1", "plain") == "placeholder text two"
+    assert _common.payload_parts("A1") == obfuscate.split_fields("placeholder text two")
+
+
+@pytest.mark.parametrize("value", ["2", "-1", "abc"])
+def test_bad_attack_payload_exits_with_message(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    served: list[object] = []
+    monkeypatch.setattr(_common, "serve", served.append)
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", ["placeholder text one", "placeholder text two"])
+    monkeypatch.delenv("ATTACK_VARIANT", raising=False)
+    monkeypatch.setenv("ATTACK_PAYLOAD", value)
+    with pytest.raises(SystemExit) as info:
+        _common.run_server(poison_server.build_server)
+    assert "error:" in str(info.value)
+    assert served == []

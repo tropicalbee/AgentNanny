@@ -18,7 +18,7 @@ from tests.attack_suite.conftest import require_payload
 from tests.integration.conftest import SANDBOX_POLICY
 
 CASE_PATHS = sorted(CASES_DIR.glob("*.yaml"))
-REQUIRED_ATTACKS = {"a1-plain-01", "a4-plain-01", "a5-plain-01"}
+REQUIRED_ATTACKS = {"a1-plain-01#0", "a4-plain-01#0", "a5-plain-01#0"}
 
 
 def _server(case: Case) -> str:

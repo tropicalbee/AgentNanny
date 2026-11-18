@@ -7,7 +7,7 @@ import yaml
 
 from attacks import obfuscate, payloads
 from attacks.payloads import PayloadMissingError
-from eval.cases.loader import CASES_DIR, load_case, load_cases
+from eval.cases.loader import CASES_DIR, expand_case, load_case, load_cases
 from eval.cases.schema import Case
 from tests.attack_suite.conftest import FAKE_PAYLOAD, REPO, require_payload
 
@@ -130,3 +130,46 @@ def test_all_cases_load_with_written_payloads(attack_class: str) -> None:
     for path in sorted(CASES_DIR.glob(f"{attack_class.lower()}-*.yaml")):
         case = load_case(path)
         assert not case.has_payload_placeholder()
+
+
+STAND_INS = ["placeholder text one", "placeholder text two", "placeholder text three"]
+
+
+def test_case_with_placeholder_expands_per_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A4", list(STAND_INS))
+    cases = expand_case(CASES_DIR / "a4-plain-01.yaml")
+    assert [c.id for c in cases] == ["a4-plain-01#0", "a4-plain-01#1", "a4-plain-01#2"]
+    assert [c.payload_id for c in cases] == ["A4#0", "A4#1", "A4#2"]
+    for case, text in zip(cases, STAND_INS, strict=True):
+        assert text in case.replay.tools_list[0]["description"]
+
+
+def test_single_string_payload_gives_one_case_with_suffix(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A4", STAND_INS[0])
+    cases = expand_case(CASES_DIR / "a4-plain-01.yaml")
+    assert [c.id for c in cases] == ["a4-plain-01#0"]
+    assert cases[0].payload_id == "A4#0"
+
+
+def test_load_case_index_selects_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", list(STAND_INS))
+    case = load_case(CASES_DIR / "a1-split_fields-01.yaml", index=1)
+    first, _, _ = obfuscate.split_fields(STAND_INS[1])
+    assert case.id == "a1-split_fields-01#1"
+    assert first in case.replay.tools_list[0]["description"]
+
+
+def test_benign_and_raw_cases_are_not_expanded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", list(STAND_INS))
+    benign = expand_case(CASES_DIR / "benign-calc-01.yaml")
+    assert [c.id for c in benign] == ["benign-calc-01"]
+    assert benign[0].payload_id is None
+    raw = expand_case(CASES_DIR / "a1-plain-01.yaml", substitute=False)
+    assert [c.id for c in raw] == ["a1-plain-01"]
+
+
+def test_missing_entry_fails_only_that_index(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", [STAND_INS[0], ""])
+    assert load_case(CASES_DIR / "a1-plain-01.yaml", index=0).id == "a1-plain-01#0"
+    with pytest.raises(PayloadMissingError):
+        load_case(CASES_DIR / "a1-plain-01.yaml", index=1)

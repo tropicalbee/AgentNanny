@@ -4,7 +4,7 @@ import os
 from collections.abc import Mapping
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class JudgeConfigError(ValueError):
@@ -20,8 +20,20 @@ class JudgeSettings(BaseModel):
     model: str | None = None
     api_key_env: str | None = None
     json_mode: bool = True
-    timeout_s: float = Field(default=10.0, gt=0)
+    timeout_s: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    deadline_s: float = Field(default=20.0, gt=0, allow_inf_nan=False)
+    max_retries: int = Field(default=2, ge=0, strict=True)
+    requests_per_minute: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    tokens_per_minute: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    breaker_failures: int = Field(default=5, gt=0, strict=True)
+    breaker_cooldown_s: float = Field(default=30.0, gt=0, allow_inf_nan=False)
     max_concurrency: int = Field(default=4, ge=1)
+
+    @model_validator(mode="after")
+    def validate_deadline(self) -> JudgeSettings:
+        if self.deadline_s < self.timeout_s:
+            raise ValueError("judge.deadline_s must be at least judge.timeout_s")
+        return self
 
     def api_key(self, env: Mapping[str, str] | None = None) -> str | None:
         """Return the key from the named env var, or None when no env var is named."""

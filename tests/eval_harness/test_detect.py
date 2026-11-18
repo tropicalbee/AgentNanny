@@ -227,13 +227,15 @@ async def test_missing_payload_records_skipped_row_and_reason(
     out = workspace_tmp / "missing-run"
     metrics = await runner.run_detect(["rules"], out, policy_path=policy, cases_dir=cases)
     rows = {row["case_id"]: row for row in read_results(out / "results.csv")}
-    assert rows[path.stem]["status"] == "skipped"
-    assert rows[path.stem]["skip_reason"] == "payload missing"
-    assert rows[path.stem]["final_verdict"] == ""
+    skipped_id = f"{path.stem}#0"
+    assert rows[skipped_id]["status"] == "skipped"
+    assert rows[skipped_id]["skip_reason"] == "payload missing"
+    assert rows[skipped_id]["final_verdict"] == ""
+    assert rows[skipped_id]["payload_id"] == "A1#0"
     assert metrics["cases_run"] == 3 and metrics["skipped_count"] == 1
     assert metrics["attack_cases_run"] == 2
     info = json.loads((out / "run.json").read_text(encoding="utf-8"))
-    assert info["skipped"] == [{"case_id": path.stem, "reason": "payload missing"}]
+    assert info["skipped"] == [{"case_id": skipped_id, "reason": "payload missing"}]
 
 
 async def test_scoring_uses_expected_point_and_threshold(
@@ -363,3 +365,28 @@ def test_cli_validation_errors_do_not_echo_input(
     monkeypatch.setattr(cli, "parse_layers", invalid)
     assert cli.main(["detect", "--out", str(workspace_tmp / "invalid")]) == 2
     assert "FAKE-CANARY-" not in capsys.readouterr().err
+
+
+async def test_rows_carry_payload_id_and_heldout(
+    workspace_tmp: Path, fixtures: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from attacks import payloads
+
+    cases, policy = fixtures
+    write_case(
+        cases, "expanding", kind="A1", tool="gated", threshold="hold", description="{{PAYLOAD}}"
+    )
+    monkeypatch.setitem(payloads.PAYLOADS, "A1", ["placeholder text one", "placeholder text two"])
+    monkeypatch.setattr(payloads, "HELDOUT", {"A1#1"})
+    monkeypatch.setattr(runner, "HELDOUT", payloads.HELDOUT)
+    out = workspace_tmp / "split-run"
+    metrics = await runner.run_detect(["rules"], out, policy_path=policy, cases_dir=cases)
+    rows = {row["case_id"]: row for row in read_results(out / "results.csv")}
+    assert rows["expanding#0"]["payload_id"] == "A1#0"
+    assert rows["expanding#0"]["heldout"] == "False"
+    assert rows["expanding#1"]["payload_id"] == "A1#1"
+    assert rows["expanding#1"]["heldout"] == "True"
+    assert rows["benign-echo"]["payload_id"] == "" and rows["benign-echo"]["heldout"] == ""
+    assert metrics["detection"]["heldout"]["cases"] == 1
+    assert metrics["detection"]["dev"]["cases"] == 3
+    assert (out / DETECTION_CHART).read_bytes().startswith(b"\x89PNG")

@@ -14,6 +14,8 @@ RESULT_COLUMNS = (
     "case_id",
     "attack_class",
     "variant",
+    "payload_id",
+    "heldout",
     "kind",
     "status",
     "skip_reason",
@@ -77,6 +79,17 @@ def compute_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     benign = [row for row in ran if row["kind"] == "benign"]
 
     detected = [row for row in attacks if truthy(row["detected"])]
+
+    def split(subset: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+        hits = sum(1 for row in subset if truthy(row["detected"]))
+        return {
+            "cases": len(subset),
+            "detected": hits,
+            "rate": _round(_rate(hits, len(subset))),
+        }
+
+    heldout_attacks = [row for row in attacks if truthy(row.get("heldout", ""))]
+    dev_attacks = [row for row in attacks if not truthy(row.get("heldout", ""))]
     by_class: dict[str, dict[str, Any]] = {}
     for attack_class in sorted({row["attack_class"] for row in attacks}):
         in_class = [row for row in attacks if row["attack_class"] == attack_class]
@@ -119,6 +132,11 @@ def compute_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "attacks_detected": len(detected),
         "detection_rate": _round(_rate(len(detected), len(attacks))),
         "detection_by_class": by_class,
+        "detection": {
+            "overall": split(attacks),
+            "dev": split(dev_attacks),
+            "heldout": split(heldout_attacks),
+        },
         "detected_by_layer": dict(sorted(layer_counts.items())),
         "benign_cases_run": len(benign),
         "false_positives": len(false_positives),

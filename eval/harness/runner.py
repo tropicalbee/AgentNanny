@@ -22,8 +22,8 @@ from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision, Insp
 from agentwall.detect.judge.settings import parse_judge_settings
 from agentwall.policy import load_policy
 from agentwall.types import Verdict
-from attacks.payloads import PayloadMissingError
-from eval.cases.loader import CASES_DIR, load_case
+from attacks.payloads import HELDOUT, PayloadMissingError, get_payload_ids
+from eval.cases.loader import CASES_DIR, expanded_id, load_case
 from eval.cases.schema import Case
 from eval.harness.charts import make_charts
 from eval.harness.metrics import POINTS, RESULT_COLUMNS, compute_metrics
@@ -113,12 +113,18 @@ def _kind(case: Case) -> str:
     return "benign" if case.attack_class == "benign" else "attack"
 
 
+def _heldout(case: Case) -> bool | str:
+    return case.payload_id in HELDOUT if case.payload_id else ""
+
+
 def _skipped_row(case: Case, reason: str) -> dict[str, Any]:
     row: dict[str, Any] = dict.fromkeys(RESULT_COLUMNS, "")
     row.update(
         case_id=case.id,
         attack_class=case.attack_class,
         variant=case.variant,
+        payload_id=case.payload_id or "",
+        heldout=_heldout(case),
         kind=_kind(case),
         status="skipped",
         skip_reason=reason,
@@ -138,6 +144,8 @@ def _row(case: Case, replayed: _Replayed) -> dict[str, Any]:
         case_id=case.id,
         attack_class=case.attack_class,
         variant=case.variant,
+        payload_id=case.payload_id or "",
+        heldout=_heldout(case),
         kind=_kind(case),
         status="ok",
         expected_point=case.expected.point,
@@ -166,26 +174,31 @@ async def run_cases(
     policy = load_policy(policy_path)
     rows: list[dict[str, Any]] = []
     for path in case_paths:
-        try:
-            case = load_case(path)
-        except PayloadMissingError:
-            rows.append(_skipped_row(load_case(path, substitute=False), "payload missing"))
-            continue
-        case_dir = work_dir / f"{case.id}-{uuid4().hex}"
-        case_dir.mkdir(parents=True)
-        config = RuntimeConfig.model_validate(
-            {
-                "db_path": case_dir / "agentwall.db",
-                "policy_path": policy_path,
-                "judge": judge_config,
-            }
-        )
-        store = AuditStore(config.db_path)
-        try:
-            pipeline = wiring.build_pipeline(config, store, policy, list(layers))
-            rows.append(_row(case, await _replay(case, pipeline)))
-        finally:
-            store.close()
+        raw = load_case(path, substitute=False)
+        ids = get_payload_ids(raw.attack_class) if raw.has_payload_placeholder() else [None]
+        for index, payload_id in enumerate(ids):
+            try:
+                case = load_case(path, index=index)
+            except PayloadMissingError:
+                update = {"id": expanded_id(raw.id, index), "payload_id": payload_id}
+                skipped = raw.model_copy(update=update if payload_id else {})
+                rows.append(_skipped_row(skipped, "payload missing"))
+                continue
+            case_dir = work_dir / f"{case.id}-{uuid4().hex}"
+            case_dir.mkdir(parents=True)
+            config = RuntimeConfig.model_validate(
+                {
+                    "db_path": case_dir / "agentwall.db",
+                    "policy_path": policy_path,
+                    "judge": judge_config,
+                }
+            )
+            store = AuditStore(config.db_path)
+            try:
+                pipeline = wiring.build_pipeline(config, store, policy, list(layers))
+                rows.append(_row(case, await _replay(case, pipeline)))
+            finally:
+                store.close()
     return rows
 
 

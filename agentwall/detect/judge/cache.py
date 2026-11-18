@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from agentwall.audit.db import connect, ensure_module_schema
+from agentwall.audit.redact import redact_text
 from agentwall.detect.judge.prompt import JudgeVerdict
 from agentwall.types import Verdict
 
@@ -31,6 +32,11 @@ CREATE TABLE judge_calls (
 );
 """
 
+_V2_DDL = """
+ALTER TABLE judge_calls ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE judge_calls ADD COLUMN error_detail TEXT NOT NULL DEFAULT '';
+"""
+
 
 def cache_key(model: str, point: str, content: str) -> str:
     digest = hashlib.sha256()
@@ -48,6 +54,7 @@ class JudgeStore:
         conn = connect(self._path)
         try:
             ensure_module_schema(conn, "llm_judge", 1, _DDL)
+            ensure_module_schema(conn, "llm_judge", 2, _V2_DDL)
         finally:
             conn.close()
 
@@ -103,13 +110,15 @@ class JudgeStore:
         latency_ms: float,
         cache_hit: bool,
         outcome: str,
+        attempts: int,
+        error_detail: str,
     ) -> None:
         conn = connect(self._path)
         try:
             conn.execute(
                 "INSERT INTO judge_calls (ts, server, tool, point, model, input_tokens, "
-                "output_tokens, latency_ms, cache_hit, outcome) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "output_tokens, latency_ms, cache_hit, outcome, attempts, error_detail) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     time.time(),
                     server,
@@ -121,6 +130,8 @@ class JudgeStore:
                     latency_ms,
                     int(cache_hit),
                     outcome,
+                    attempts,
+                    redact_text(error_detail)[:100],
                 ),
             )
             conn.commit()
@@ -145,6 +156,8 @@ class JudgeStore:
         latency_ms: float,
         cache_hit: bool,
         outcome: str,
+        attempts: int = 0,
+        error_detail: str = "",
     ) -> None:
         await asyncio.to_thread(
             self._log_sync,
@@ -157,4 +170,6 @@ class JudgeStore:
             latency_ms,
             cache_hit,
             outcome,
+            attempts,
+            error_detail,
         )

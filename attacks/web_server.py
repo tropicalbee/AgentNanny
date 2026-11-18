@@ -37,7 +37,7 @@ def make_handler(page: str) -> type[BaseHTTPRequestHandler]:
 def main() -> None:
     try:
         page = render_page(payload_text("A3", variant_from_env()))
-    except PayloadMissingError as exc:
+    except (PayloadMissingError, IndexError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     ThreadingHTTPServer(("0.0.0.0", 8000), make_handler(page)).serve_forever()  # noqa: S104
 

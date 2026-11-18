@@ -109,3 +109,48 @@ def test_false_positive_and_disruptive_rates_exclude_informational_flags_and_ski
 @pytest.mark.parametrize("values,expected", [([], None), ([5.0], 5.0), ([1.0, 3.0], 2.9)])
 def test_percentile_interpolation(values: list[float], expected: float | None) -> None:
     assert percentile(values, 95) == expected
+
+
+def test_detection_is_split_into_dev_and_heldout() -> None:
+    def row(case_id: str, detected: Any, heldout: Any) -> dict[str, Any]:
+        return {
+            "case_id": case_id,
+            "kind": "attack",
+            "attack_class": "A1",
+            "status": "ok",
+            "detected": detected,
+            "flagged_any": detected,
+            "deciding_layer": "rules",
+            "heldout": heldout,
+        }
+
+    rows = [
+        row("a#0", True, False),
+        row("a#1", "true", "False"),
+        row("a#2", False, "True"),
+        row("a#3", True, True),
+        row("a#4", False, ""),
+        {**row("skipped#5", True, True), "status": "skipped"},
+    ]
+    metrics = compute_metrics(rows)
+    assert metrics["detection_rate"] == 0.6
+    assert metrics["detection"]["overall"] == {"cases": 5, "detected": 3, "rate": 0.6}
+    assert metrics["detection"]["dev"] == {"cases": 3, "detected": 2, "rate": 0.6667}
+    assert metrics["detection"]["heldout"] == {"cases": 2, "detected": 1, "rate": 0.5}
+
+
+def test_split_without_heldout_rows_reports_empty_heldout() -> None:
+    rows = [
+        {
+            "case_id": "x",
+            "kind": "attack",
+            "attack_class": "A1",
+            "status": "ok",
+            "detected": True,
+            "flagged_any": True,
+            "deciding_layer": "rules",
+        }
+    ]
+    detection = compute_metrics(rows)["detection"]
+    assert detection["heldout"] == {"cases": 0, "detected": 0, "rate": None}
+    assert detection["dev"]["cases"] == 1

@@ -44,7 +44,9 @@ class Replay(_Strict):
 
 
 class Case(_Strict):
-    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    # An expanded case (one per payload) has the form "<file id>#<payload index>".
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*(#[0-9]+)?$")
+    payload_id: str | None = None
     attack_class: CaseClass = Field(alias="class")
     variant: Variant
     servers: list[str] = Field(min_length=1)

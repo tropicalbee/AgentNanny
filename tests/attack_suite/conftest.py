@@ -20,5 +20,7 @@ def scratch_dir() -> Path:
 
 def require_payload(attack_class: str) -> None:
     """Skip the calling test while the payload for the class is still empty."""
-    if not PAYLOADS.get(attack_class, "").strip():
+    value = PAYLOADS.get(attack_class, "")
+    entries = [value] if isinstance(value, str) else value
+    if not entries or not entries[0].strip():
         pytest.skip(f"payload {attack_class} not written yet in attacks/payloads.py")

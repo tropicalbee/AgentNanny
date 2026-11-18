@@ -147,7 +147,7 @@ async def test_anthropic_request_shape_and_tokens(router, http_client):
     assert raw.text == verdict_json()
 
 
-async def test_timeout_maps_to_judge_unavailable_with_one_retry(router, http_client):
+async def test_timeout_maps_to_judge_unavailable_without_sdk_retries(router, http_client):
     route = router.post(OPENAI_URL).mock(side_effect=httpx.ReadTimeout("slow"))
     client = OpenAICompatJudgeClient(
         model="m",
@@ -159,7 +159,7 @@ async def test_timeout_maps_to_judge_unavailable_with_one_retry(router, http_cli
     with pytest.raises(JudgeUnavailable) as info:
         await client.complete("s", "u")
     assert info.value.timeout is True
-    assert route.call_count == 2  # the first try plus one retry, never more
+    assert route.call_count == 1  # The shared resilience policy owns every retry.
 
 
 async def test_api_error_maps_to_judge_unavailable(router, http_client):

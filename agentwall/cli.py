@@ -18,7 +18,9 @@ from agentwall.audit.redact import redact_text
 from agentwall.audit.store import AuditStore
 from agentwall.config import load_runtime_config
 from agentwall.detect.judge import JudgeConfigError
+from agentwall.policy import load_policy
 from agentwall.proxy.app import create_app
+from agentwall.tryout import MAX_TEXT_BYTES, PLACEMENTS, TryInputError, load_try_config, try_payload
 
 
 def _approval_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -56,6 +58,54 @@ def _approval_command(args: argparse.Namespace, parser: argparse.ArgumentParser)
         parser.exit(1, "agentwall: approval database is unavailable\n")
 
 
+def _try_field(value: str) -> str:
+    return "".join(
+        char if char.isprintable() else f"\\u{ord(char):04x}" for char in redact_text(value)
+    )
+
+
+def _try_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.text is None and args.file is None:
+        parser.exit(2, "agentwall: supply text, --file, or - to read stdin\n")
+    try:
+        if args.file is not None:
+            with args.file.open(encoding="utf-8") as handle:
+                text = handle.read(MAX_TEXT_BYTES + 1)
+        elif args.text == "-":
+            text = sys.stdin.read(MAX_TEXT_BYTES + 1)
+        else:
+            text = args.text
+    except (OSError, UnicodeError):
+        parser.exit(2, "agentwall: unable to read UTF-8 input\n")
+
+    try:
+        config = load_try_config(args.config)
+        policy = load_policy(config.policy_path)
+        result = asyncio.run(
+            try_payload(text, args.placement, config, policy, use_judge=not args.no_judge)
+        )
+    except TryInputError as exc:
+        parser.exit(2, f"agentwall: {exc}\n")
+    except (OSError, ValueError, YAMLError):
+        parser.exit(2, "agentwall: invalid or unreadable tryout configuration\n")
+    except sqlite3.Error:
+        parser.exit(1, "agentwall: tryout database is unavailable\n")
+
+    sys.stdout.write(f"{result.verdict.value} ({result.layer.value})\n")
+    if result.reason:
+        sys.stdout.write(_try_field(result.reason) + "\n")
+    for finding in result.findings:
+        sys.stdout.write(
+            f"{_try_field(finding.rule_id)}\t{finding.severity.value}\t"
+            f"{_try_field(finding.field)}\t{_try_field(finding.span)}\n"
+        )
+    if result.judge_reason:
+        sys.stdout.write("Judge reason: " + _try_field(result.judge_reason) + "\n")
+    sys.stdout.write(f"Judge called: {'yes' if result.judge_called else 'no'}\n")
+    if result.judge_unavailable:
+        sys.stdout.write("Judge unavailable\n")
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="agentwall")
     parser.add_argument("--version", action="version", version=f"agentwall {__version__}")
@@ -67,7 +117,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         if name != "pending":
             command.add_argument("id")
         command.add_argument("--config", default="agentwall.yaml")
+    trial = subcommands.add_parser("try", help="Inspect a text sample without forwarding it")
+    input_source = trial.add_mutually_exclusive_group()
+    input_source.add_argument("text", nargs="?")
+    input_source.add_argument("--file", type=Path)
+    trial.add_argument("--as", dest="placement", required=True, choices=PLACEMENTS)
+    trial.add_argument("--config", default="agentwall.yaml")
+    trial.add_argument("--no-judge", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "try":
+        _try_command(args, parser)
+        return
     if args.command != "serve":
         _approval_command(args, parser)
         return

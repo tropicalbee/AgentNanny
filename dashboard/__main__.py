@@ -1,0 +1,40 @@
+"""Run the AgentWall dashboard on loopback."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+
+import uvicorn
+import yaml
+
+from dashboard.api import create_app
+
+
+def resolve_db_path(override: Path | None = None) -> Path:
+    if override is not None:
+        return override
+    if db := os.environ.get("AGENTWALL_DB"):
+        return Path(db)
+    try:
+        config = yaml.safe_load(Path("agentwall.yaml").read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError):
+        config = None
+    if isinstance(config, dict) and isinstance(db := config.get("db_path"), str) and db:
+        return Path(db)
+    return Path(".agentwall/agentwall.db")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path)
+    parser.add_argument("--port", type=int, default=8601)
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    uvicorn.run(create_app(resolve_db_path(args.db), args.port), host="127.0.0.1", port=args.port)
+
+
+if __name__ == "__main__":
+    main()

@@ -197,3 +197,78 @@ def decided_approvals(conn: sqlite3.Connection, limit: int = 50) -> list[dict[st
         "WHERE status != 'pending' ORDER BY decided_at DESC, created_at DESC, id LIMIT ?",
         (limit,),
     )
+
+
+_WINDOWS = {"1h": (300, 12), "24h": (3600, 24), "7d": (21600, 28)}
+
+
+def summary(conn: sqlite3.Connection, window: str) -> dict[str, Any]:
+    width, size = _WINDOWS[window]
+    now = time.time()
+    start = now - width * size
+    counts = dict.fromkeys(("messages", "flagged", "held", "blocked", "judge_calls"), 0)
+    series = [{"ts": start + i * width, **counts, "pending_approvals": 0} for i in range(size)]
+
+    if table_exists(conn, "events"):
+        for row in conn.execute(
+            "SELECT CAST((ts - ?) / ? AS INTEGER) AS bucket, COUNT(*) AS messages, "
+            "SUM(verdict = 'flag') AS flagged, SUM(verdict = 'hold') AS held, "
+            "SUM(verdict = 'block') AS blocked FROM events WHERE ts >= ? AND ts < ? "
+            "GROUP BY bucket",
+            (start, width, start, now),
+        ):
+            for key in ("messages", "flagged", "held", "blocked"):
+                series[row["bucket"]][key] = row[key]
+    if table_exists(conn, "judge_calls"):
+        for row in conn.execute(
+            "SELECT CAST((ts - ?) / ? AS INTEGER) AS bucket, COUNT(*) AS calls "
+            "FROM judge_calls WHERE ts >= ? AND ts < ? AND cache_hit = 0 GROUP BY bucket",
+            (start, width, start, now),
+        ):
+            series[row["bucket"]]["judge_calls"] = row["calls"]
+    if table_exists(conn, "approvals"):
+        for i, bucket in enumerate(series):
+            end = start + (i + 1) * width
+            bucket["pending_approvals"] = conn.execute(
+                "SELECT COUNT(*) FROM approvals WHERE created_at <= ? AND expires_at > ? "
+                "AND (decided_at IS NULL OR decided_at > ?)",
+                (end, end, end),
+            ).fetchone()[0]
+    totals = {key: sum(int(bucket[key]) for bucket in series) for key in counts}
+    totals["pending_approvals"] = int(series[-1]["pending_approvals"])
+    return {"counts": totals, "series": series}
+
+
+def dashboard_events(
+    conn: sqlite3.Connection,
+    *,
+    limit: int,
+    offset: int,
+    server: str | None,
+    verdict: str | None,
+    layer: str | None,
+    window: str | None,
+    evidence: bool,
+) -> list[dict[str, Any]]:
+    if not table_exists(conn, "events"):
+        return []
+    clauses: list[str] = []
+    params: list[Any] = []
+    for column, value in (("server", server), ("verdict", verdict), ("layer", layer)):
+        if value:
+            clauses.append(f"{column} = ?")
+            params.append(value)
+    if evidence:
+        clauses.append("verdict IN ('flag', 'hold', 'block')")
+    if window:
+        width, size = _WINDOWS[window]
+        clauses.append("ts >= ?")
+        params.append(time.time() - width * size)
+    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+    return _rows(
+        conn,
+        "SELECT id, ts, server, tool, method, direction, verdict, layer, action, latency_ms, "  # noqa: S608
+        "reason FROM events "
+        f"{where}ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
+        (*params, limit, offset),
+    )

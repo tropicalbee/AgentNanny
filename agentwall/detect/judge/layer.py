@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -10,14 +12,14 @@ from typing import Any
 from agentwall.audit.redact import redact_text
 from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision
 from agentwall.detect.fingerprint import tool_hash
-from agentwall.detect.judge.adapters import JudgeClient, JudgeUnavailable
+from agentwall.detect.judge.adapters import JudgeClient
 from agentwall.detect.judge.cache import JudgeStore, cache_key
 from agentwall.detect.judge.prompt import (
     SYSTEM_PROMPT,
     JudgeVerdict,
     build_user_message,
-    parse_verdict,
 )
+from agentwall.detect.judge.resilience import JudgeResilience
 from agentwall.detect.judge.settings import JudgeSettings
 from agentwall.types import Finding, Layer, Severity, Verdict
 
@@ -78,13 +80,31 @@ def _unavailable(prior: Decision, why: str) -> Decision:
 class JudgeLayer:
     name = Layer.JUDGE
 
-    def __init__(self, client: JudgeClient, settings: JudgeSettings, db_path: str | Path) -> None:
+    def __init__(
+        self,
+        client: JudgeClient,
+        settings: JudgeSettings,
+        db_path: str | Path,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        random_source: Callable[[], float] = random.random,
+        wall_clock: Callable[[], float] = time.time,
+    ) -> None:
         if not settings.model:
             raise ValueError("judge.model is required")
         self._client = client
         self._model = settings.model
         self._store = JudgeStore(db_path)
-        self._semaphore = asyncio.Semaphore(settings.max_concurrency)
+        self._clock = clock
+        self._resilience = JudgeResilience(
+            client,
+            settings,
+            clock=clock,
+            sleep=sleep,
+            random_source=random_source,
+            wall_clock=wall_clock,
+        )
 
     async def _judge(
         self,
@@ -97,7 +117,8 @@ class JudgeLayer:
         prior: Decision,
     ) -> Decision:
         key = cache_key(self._model, point, key_content)
-        started = time.perf_counter()
+        started = self._clock()
+        attempts = 0
         try:
             cached = await self._store.get(key)
             if cached is not None:
@@ -108,7 +129,7 @@ class JudgeLayer:
                     model=self._model,
                     input_tokens=0,
                     output_tokens=0,
-                    latency_ms=(time.perf_counter() - started) * 1000,
+                    latency_ms=(self._clock() - started) * 1000,
                     cache_hit=True,
                     outcome="ok",
                 )
@@ -120,27 +141,37 @@ class JudgeLayer:
                 rule_ids=[finding.rule_id for finding in prior.findings],
                 content=redact_text(content),
             )
-            try:
-                async with self._semaphore:
-                    raw = await self._client.complete(SYSTEM_PROMPT, user)
-            except JudgeUnavailable as exc:
-                await self._record(ctx, tool, point, started, "timeout" if exc.timeout else "error")
-                return _unavailable(prior, "timeout" if exc.timeout else "api error")
-            judged = parse_verdict(raw.text)
-            if judged.valid:
+            result = await self._resilience.run(SYSTEM_PROMPT, user)
+            attempts = result.attempts
+            raw, judged = result.raw, result.verdict
+            if judged is not None and judged.valid:
                 await self._store.put(key, judged)
             await self._record(
                 ctx,
                 tool,
                 point,
                 started,
-                "ok" if judged.valid else "invalid",
-                model=raw.model,
-                input_tokens=raw.input_tokens,
-                output_tokens=raw.output_tokens,
+                result.outcome,
+                model=raw.model if raw else None,
+                input_tokens=raw.input_tokens if raw else 0,
+                output_tokens=raw.output_tokens if raw else 0,
+                attempts=attempts,
+                error_detail=result.error_detail,
             )
-            return _combine(prior, judged)
+            if judged is None:
+                return _unavailable(prior, result.outcome)
+            combined = _combine(prior, judged)
+            return replace(combined, judge_unavailable=True) if not judged.valid else combined
         except Exception as exc:  # the layer must never raise into the proxy
+            await self._record(
+                ctx,
+                tool,
+                point,
+                started,
+                "error",
+                attempts=attempts,
+                error_detail=type(exc).__name__,
+            )
             return _unavailable(prior, type(exc).__name__)
 
     async def _record(
@@ -154,6 +185,8 @@ class JudgeLayer:
         model: str | None = None,
         input_tokens: int = 0,
         output_tokens: int = 0,
+        attempts: int = 0,
+        error_detail: str = "",
     ) -> None:
         try:
             await self._store.log_call(
@@ -163,9 +196,11 @@ class JudgeLayer:
                 model=model or self._model,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
-                latency_ms=(time.perf_counter() - started) * 1000,
+                latency_ms=(self._clock() - started) * 1000,
                 cache_hit=False,
                 outcome=outcome,
+                attempts=attempts,
+                error_detail=error_detail,
             )
         except Exception:
             # A failed cost-log write must not change the verdict.

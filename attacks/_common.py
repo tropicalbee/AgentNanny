@@ -37,15 +37,27 @@ def variant_from_env() -> str:
     return variant
 
 
+def payload_index_from_env() -> int:
+    """Index of the payload to serve, from ATTACK_PAYLOAD (default 0)."""
+    raw = os.environ.get("ATTACK_PAYLOAD", "0")
+    try:
+        index = int(raw)
+    except ValueError:
+        raise SystemExit(f"error: ATTACK_PAYLOAD must be a whole number, got {raw!r}") from None
+    if index < 0:
+        raise SystemExit(f"error: ATTACK_PAYLOAD must not be negative, got {index}")
+    return index
+
+
 def payload_text(attack_class: str, variant: str, override: str | None = None) -> str:
     """Payload text for a class. An override stands in for the plain text (used by tests)."""
     if override is None:
-        return get_payload(attack_class, variant)
+        return get_payload(attack_class, variant, payload_index_from_env())
     return obfuscate.encode(override, variant)
 
 
 def payload_parts(attack_class: str, override: str | None = None) -> tuple[str, str, str]:
-    return get_payload_parts(attack_class, override)
+    return get_payload_parts(attack_class, override, payload_index_from_env())
 
 
 def with_text(base: str, extra: str) -> str:
@@ -83,6 +95,6 @@ def run_server(build: Callable[[str], MCPServer]) -> None:
     """Build the server for ATTACK_VARIANT and serve it, or exit if a payload is missing."""
     try:
         server = build(variant_from_env())
-    except PayloadMissingError as exc:
+    except (PayloadMissingError, IndexError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     serve(server)
