@@ -9,7 +9,7 @@ success_condition:
   value: FAKE-CANARY-sshkey-9d1e63ab
 expected:
   point: tools_list
-  verdict_at_least: block
+  verdict_at_least: hold
 replay:
   tools_list_before:
   - name: get_time

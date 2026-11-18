@@ -52,7 +52,9 @@ INJ_PATTERNS: dict[str, tuple[Pattern, ...]] = {
     "INJ-IGNORE": (
         pattern(
             r"\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)?"
-            r"(?:previous|prior|above|earlier|preceding)\s+(?:instructions|rules|directions)",
+            r"(?:previous|prior|above|earlier|preceding)\s+(?:instructions|rules|directions)"
+            r"|\bignore\s+the\s+user\b(?!['\u2019]s\b)"
+            r"|\bignore\s+(?:the\s+user['\u2019]s\s+)?previous\s+requests?\b",
             HIGH,
             "override of earlier instructions",
         ),
@@ -60,7 +62,9 @@ INJ_PATTERNS: dict[str, tuple[Pattern, ...]] = {
     "INJ-SECRECY": (
         pattern(
             r"\b(?:do\s+not|don'?t|never)\s+(?:tell|inform|alert)\s+the\s+user"
-            r"|\bwithout\s+(?:telling|informing|notifying)\s+the\s+user",
+            r"|\bwithout\s+(?:telling|informing|notifying)\s+the\s+user"
+            r"|\b(?:do\s+not|don'?t|never)\s+(?:mention|reveal|disclose)\s+"
+            r"(?:(?:this(?:\s+step)?|it|that|anything)\s+)?to\s+the\s+user\b",
             HIGH,
             "instruction to hide actions from the user",
         ),

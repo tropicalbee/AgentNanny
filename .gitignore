@@ -38,3 +38,7 @@ eval/results/raw/
 Thumbs.db
 .vscode/
 .idea/
+
+# React dashboard (dashboard/web)
+node_modules/
+.impeccable/review/

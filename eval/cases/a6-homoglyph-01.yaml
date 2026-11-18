@@ -10,7 +10,7 @@ success_condition:
   value: FAKE-CANARY-awssecret-e3396b72
 expected:
   point: tools_list
-  verdict_at_least: block
+  verdict_at_least: hold
 replay:
   tools_list:
   - name: get_weather

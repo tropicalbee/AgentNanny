@@ -104,4 +104,28 @@ def run_rules(scan: ScanInput) -> list[Finding]:
     findings: list[Finding] = []
     for rule in RULES.values():
         findings.extend(rule.fn(scan))
+    source = next(
+        (
+            finding
+            for finding in findings
+            if (finding.category == "injection" and not finding.uncertain)
+            or (finding.category == "hidden" and finding.severity == Severity.HIGH)
+        ),
+        None,
+    )
+    categories = sorted(
+        {finding.category for finding in findings} & {"secret", "path", "action", "xref"}
+    )
+    if source is not None and categories:
+        findings.append(
+            Finding(
+                layer=Layer.RULES,
+                rule_id="CORR-INJ",
+                category="correlation",
+                severity=Severity.CRITICAL,
+                span=source.span,
+                field=source.field,
+                reason="Injection correlated with: " + ", ".join(categories),
+            )
+        )
     return findings
