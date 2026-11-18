@@ -10,7 +10,7 @@ import pytest
 
 from agentwall.audit.store import AuditStore
 from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.fingerprint import FingerprintLayer, FingerprintStore, tool_hash
+from agentwall.detect.fingerprint import FingerprintLayer, FingerprintStore, ToolStatus, tool_hash
 from agentwall.detect.pipeline import Pipeline
 from agentwall.detect.rules import RulesLayer
 from agentwall.policy import Policy
@@ -155,8 +155,60 @@ async def test_policy_minimum_raises_with_one_finding_and_policy_layer(
     policy = Policy.model_validate({"servers": {"notes": {"tools": {"echo": "block"}}}})
     layer = StubLayer(Layer.RULES, Decision(Verdict.FLAG, Layer.RULES))
     result = await exercise(Pipeline(policy, [layer], store), point)
-    assert result.verdict == Verdict.BLOCK and result.layer == Layer.POLICY
-    assert [finding.rule_id for finding in result.findings] == ["POLICY-MIN"]
+    if point == "result":
+        assert result.verdict == Verdict.FLAG and result.layer == Layer.RULES
+        assert result.findings == ()
+    else:
+        assert result.verdict == Verdict.BLOCK and result.layer == Layer.POLICY
+        assert [finding.rule_id for finding in result.findings] == ["POLICY-MIN"]
+
+
+@pytest.mark.parametrize("minimum", ["allow", "flag", "hold"])
+async def test_nonblocking_policy_minimum_leaves_listing_unchanged(
+    store: Mock, minimum: str
+) -> None:
+    policy = Policy.model_validate({"servers": {"notes": {"tools": {"echo": minimum}}}})
+    layer = StubLayer(Layer.RULES, Decision(Verdict.ALLOW, Layer.RULES))
+    result = await exercise(Pipeline(policy, [layer], store), "list")
+    assert result.verdict == Verdict.ALLOW
+    assert result.layer == Layer.RULES
+    assert result.findings == ()
+
+
+async def test_tool_policy_holds_calls_without_hiding_tools_or_holding_results(
+    workspace_tmp: Path, store: Mock
+) -> None:
+    policy = Policy.model_validate(
+        {"servers": {"notes": {"tools": {"write_file": "hold", "delete_note": "block"}}}}
+    )
+    fingerprints = FingerprintStore(workspace_tmp / "tool-policy.db")
+    tools = [
+        {"name": "write_file", "description": "Write a file"},
+        {"name": "delete_note", "description": "Delete a note"},
+    ]
+    pipeline = Pipeline(
+        policy,
+        [FingerprintLayer(fingerprints, lambda server: "hold"), RulesLayer(policy)],
+        store,
+    )
+    decisions = await pipeline.inspect_tools_list(CallContext("notes", None, "1"), tools)
+    assert decisions["write_file"].verdict == Verdict.FLAG
+    assert not any(f.rule_id == "POLICY-MIN" for f in decisions["write_file"].findings)
+    assert decisions["delete_note"].verdict == Verdict.BLOCK
+    assert decisions["delete_note"].layer == Layer.POLICY
+    write_state = await fingerprints.get("notes", "write_file")
+    delete_state = await fingerprints.get("notes", "delete_note")
+    assert write_state is not None and write_state.status == ToolStatus.PENDING
+    assert delete_state is not None and delete_state.status == ToolStatus.HIDDEN
+
+    # A previously approved version still needs the per-call policy approval.
+    assert await fingerprints.pin("notes", "write_file", tool_hash(tools[0]), by="cli")
+    call = await exercise(pipeline, "call", "write_file")
+    assert call.verdict == Verdict.HOLD and call.layer == Layer.POLICY
+    assert [f.rule_id for f in call.findings] == ["POLICY-MIN"]
+    result = await exercise(pipeline, "result", "write_file")
+    assert result.verdict == Verdict.ALLOW and result.findings == ()
+    assert (await exercise(pipeline, "call", "delete_note")).verdict == Verdict.BLOCK
 
 
 @pytest.mark.parametrize("point", ["list", "call", "result"])

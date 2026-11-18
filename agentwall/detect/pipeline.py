@@ -56,12 +56,16 @@ class Pipeline:
             reason="Detection layer failed",
         )
 
-    def _minimum(self, server: str, tool: str | None, prior: Decision) -> Decision:
+    def _minimum(
+        self, server: str, tool: str | None, prior: Decision, *, listing: bool = False
+    ) -> Decision:
         minimum = (
             self._policy.for_server(server).tool_minimum(tool)
             if tool is not None
             else Verdict.ALLOW
         )
+        if listing and minimum != Verdict.BLOCK:
+            minimum = Verdict.ALLOW
         if minimum.rank <= prior.verdict.rank:
             # Keep the actual policy minimum in the decision history; copying
             # a prior verdict here would resurrect an excluded override verdict.
@@ -147,7 +151,7 @@ class Pipeline:
             prior = advanced
         final = {}
         for name, before in prior.items():
-            minimum = self._minimum(ctx.server, name, before)
+            minimum = self._minimum(ctx.server, name, before, listing=True)
             history[name].append(minimum)
             final[name] = self._finalize(history[name], minimum, listing=True)
         for layer in self._layers:
@@ -186,9 +190,11 @@ class Pipeline:
                 advanced = self._advance(prior, output)
             history.append(output)
             prior = advanced
-        minimum = self._minimum(ctx.server, name, prior)
-        history.append(minimum)
-        return self._finalize(history, minimum)
+        if result is None:
+            minimum = self._minimum(ctx.server, name, prior)
+            history.append(minimum)
+            prior = minimum
+        return self._finalize(history, prior)
 
     async def inspect_tool_call(self, ctx: CallContext, params: dict[str, Any]) -> Decision:
         return await self._inspect_single(ctx, params)

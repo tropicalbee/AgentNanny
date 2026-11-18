@@ -27,6 +27,7 @@ dev = [
     "ruff>=0.6",
 ]
 dashboard = ["streamlit>=1.37"]
+eval = ["matplotlib>=3.8"]
 
 [project.scripts]
 agentwall = "agentwall.cli:main"

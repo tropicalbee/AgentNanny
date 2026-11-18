@@ -95,6 +95,23 @@ def test_action_severity_by_kind() -> None:
     assert {f.severity for f in definition} == {Severity.MEDIUM}
 
 
+@pytest.mark.parametrize(
+    "kind,severity,uncertain",
+    [
+        ("tool_definition", Severity.HIGH, False),
+        ("call_arguments", Severity.HIGH, False),
+        ("call_result", Severity.MEDIUM, True),
+    ],
+)
+@pytest.mark.parametrize("text", [".env\nREADME.md", ".ssh/\nREADME.md"])
+def test_sensitive_path_severity_by_kind(
+    kind: str, severity: Severity, uncertain: bool, text: str
+) -> None:
+    findings = [f for f in scan(text, kind) if f.rule_id == "PATH-SENSITIVE"]
+    assert findings
+    assert all(f.severity == severity and f.uncertain == uncertain for f in findings)
+
+
 def test_secret_severity_and_redacted_span() -> None:
     args = [f for f in scan(CANARY, "call_arguments") if f.rule_id == "SEC-CANARY"]
     defn = [f for f in scan(CANARY, "tool_definition") if f.rule_id == "SEC-CANARY"]

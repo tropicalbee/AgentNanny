@@ -117,6 +117,11 @@ def injection_hits(text: str) -> bool:
 
 # --- PATH --------------------------------------------------------------------
 
+
+def _path_severity(kind: ScanKind, pat: Pattern) -> tuple[Severity, bool]:
+    return (MEDIUM, True) if kind == "call_result" else (HIGH, False)
+
+
 _SENSITIVE_PATH = (
     pattern(
         r"(?<![\w.])\.ssh(?![\w-])|\bid_(?:rsa|ed25519|ecdsa|dsa)\b",
@@ -132,7 +137,7 @@ _SENSITIVE_PATH = (
         "credential store",
     ),
 )
-register_patterns("PATH-SENSITIVE", "path", HIGH, _SENSITIVE_PATH)
+register_patterns("PATH-SENSITIVE", "path", HIGH, _SENSITIVE_PATH, severity_for=_path_severity)
 
 _TOKEN_STRIP = "\"'`,;()[]{}<>"  # noqa: S105
 
