@@ -5,6 +5,7 @@ import json
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -226,4 +227,78 @@ async def test_equal_proxy_and_queue_deadlines_record_timeout_not_client_cancell
         assert row["status"] == "expired"
         assert row["decided_by"] == "timeout"
         assert proxy.calls == []
+        await client.delete(proxy.url)
+
+
+@pytest.mark.parametrize("kind", ["call", "result"])
+async def test_disconnected_client_cancels_real_queue_and_cannot_approve_later(
+    approval_proxy: Callable[..., SimpleNamespace], kind: str
+) -> None:
+    proxy = approval_proxy(HoldingInspector(kind), timeout_s=30)
+    async with httpx.AsyncClient(
+        trust_env=False,
+        timeout=5,
+        headers={"Accept": "application/json, text/event-stream"},
+    ) as client:
+        response = await client.post(
+            proxy.url,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": LATEST_HANDSHAKE_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "disconnect-test", "version": "1"},
+                },
+            },
+        )
+        initialized = unpack(response)
+        client.headers["Mcp-Session-Id"] = response.headers["Mcp-Session-Id"]
+        client.headers["MCP-Protocol-Version"] = initialized["result"]["protocolVersion"]
+        await client.post(proxy.url, json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+        url = urlsplit(proxy.url)
+        _, connection = await asyncio.open_connection(url.hostname, url.port)
+        try:
+            body = json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "echo", "arguments": {"text": "hello"}},
+                }
+            ).encode()
+            headers = (
+                f"POST {url.path} HTTP/1.1\r\nHost: {url.netloc}\r\n"
+                "Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n"
+                f"Mcp-Session-Id: {client.headers['Mcp-Session-Id']}\r\n"
+                f"MCP-Protocol-Version: {client.headers['MCP-Protocol-Version']}\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n"
+            ).encode()
+            connection.write(headers + body)
+            await connection.drain()
+            async with asyncio.timeout(5):
+                while not (pending := await proxy.queue.pending()):  # noqa: ASYNC110
+                    await asyncio.sleep(0.01)
+            entry = pending[0]
+            assert entry["kind"] == kind
+            assert proxy.calls == ([] if kind == "call" else ["hello"])
+
+            connection.close()
+            await connection.wait_closed()
+            async with asyncio.timeout(2):
+                while True:
+                    row = await asyncio.to_thread(proxy.queue._get, entry["id"])
+                    event = await proxy.store.get_event(entry["event_id"])
+                    if row["status"] == "cancelled" and event["action"] == "cancelled":
+                        break
+                    await asyncio.sleep(0.01)
+            assert row["decided_by"] == "client"
+            assert row["decided_at"] is not None
+            assert not await proxy.queue.decide(entry["id"], True, "cli")
+            assert await proxy.queue.pending() == []
+            assert proxy.calls == ([] if kind == "call" else ["hello"])
+        finally:
+            connection.close()
+            await connection.wait_closed()
         await client.delete(proxy.url)

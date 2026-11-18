@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Awaitable, Mapping
 from dataclasses import replace
 from typing import Any, Literal, TypeVar
 
+import anyio
 import httpx
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
@@ -85,15 +86,53 @@ class Relay:
     def _failsafe(verdict: Verdict) -> Decision:
         return Decision(verdict, Layer.FAILSAFE, reason="Inspector failed or timed out")
 
+    @staticmethod
+    async def _wait_for_disconnect(request: Request) -> None:
+        while not await request.is_disconnected():  # noqa: ASYNC110 - Poll the ASGI connection state.
+            await asyncio.sleep(0.05)
+
     async def _approval(
-        self, ctx: CallContext, kind: Literal["call", "result"], decision: Decision
+        self,
+        ctx: CallContext,
+        kind: Literal["call", "result"],
+        decision: Decision,
+        request: Request,
     ) -> tuple[bool, bool]:
+        started = time.perf_counter()
+        approval = asyncio.create_task(
+            self.hold_handler.request_approval(
+                ctx, kind, decision, redact_text(f"{kind}: {ctx.tool or 'unknown tool'}")
+            )
+        )
+        disconnected = asyncio.create_task(self._wait_for_disconnect(request))
         try:
             async with asyncio.timeout(self.config.approval_timeout_s + APPROVAL_GRACE_S):
-                approved = await self.hold_handler.request_approval(
-                    ctx, kind, decision, redact_text(f"{kind}: {ctx.tool or 'unknown tool'}")
+                done, _ = await asyncio.wait(
+                    (approval, disconnected), return_when=asyncio.FIRST_COMPLETED
                 )
+                if disconnected in done or await request.is_disconnected():
+                    raise asyncio.CancelledError
+                approved = await approval
             return bool(approved), False
+        except asyncio.CancelledError:
+            approval.cancel()
+            if ctx.event_id is not None:
+                # Streaming responses can cancel this task through an AnyIO scope.
+                # Finish the audit update and queue cancellation before unwinding.
+                with anyio.CancelScope(shield=True):
+                    await asyncio.shield(
+                        self.store.update_decision(
+                            ctx.event_id,
+                            verdict=decision.verdict,
+                            layer=decision.layer,
+                            reason=decision.reason,
+                            action="cancelled",
+                            latency_ms=(time.perf_counter() - started) * 1000,
+                            judge_unavailable=decision.judge_unavailable,
+                            findings=decision.findings,
+                        )
+                    )
+            raise
         except TimeoutError as exc:
             logger.warning(
                 "server=%s point=approval/%s exception=%s",
@@ -110,6 +149,12 @@ class Relay:
                 type(exc).__name__,
             )
             return False, False
+        finally:
+            for task in (approval, disconnected):
+                if not task.done() and not task.cancelling():
+                    task.cancel()
+            with anyio.CancelScope(shield=True):
+                await asyncio.shield(asyncio.gather(approval, disconnected, return_exceptions=True))
 
     async def _record(
         self,
@@ -143,7 +188,12 @@ class Relay:
         )
 
     async def _request_message(
-        self, server: str, session: str | None, message: dict[str, Any], mode: Mode
+        self,
+        server: str,
+        session: str | None,
+        message: dict[str, Any],
+        mode: Mode,
+        request: Request,
     ) -> dict[str, Any] | None:
         method = message.get("method")
         params = message.get("params", {})
@@ -182,7 +232,7 @@ class Relay:
                     "Blocked by AgentWall: " + redact_text(decision.reason),
                 )
             elif decision.verdict == Verdict.HOLD:
-                approved, expired = await self._approval(ctx, "call", decision)
+                approved, expired = await self._approval(ctx, "call", decision, request)
                 action = "approved" if approved else "expired" if expired else "denied"
                 if not approved:
                     error = rpc_error(
@@ -218,7 +268,12 @@ class Relay:
         return error
 
     async def _response_message(
-        self, server: str, session: str | None, message: dict[str, Any], mode: Mode
+        self,
+        server: str,
+        session: str | None,
+        message: dict[str, Any],
+        mode: Mode,
+        request: Request,
     ) -> dict[str, Any] | None:
         identifier = request_id(message)
         if "method" in message and ("result" in message or "error" in message):
@@ -307,7 +362,7 @@ class Relay:
             )
             blocked = mode == Mode.ENFORCE and decision.verdict == Verdict.BLOCK
             if mode == Mode.ENFORCE and decision.verdict == Verdict.HOLD:
-                approved, _ = await self._approval(ctx, "result", decision)
+                approved, _ = await self._approval(ctx, "result", decision, request)
                 blocked = not approved
                 action = "approved" if approved else "rewritten"
             if blocked:
@@ -349,17 +404,17 @@ class Relay:
         return output
 
     async def _response_payload(
-        self, server: str, session: str | None, payload: Any, mode: Mode
+        self, server: str, session: str | None, payload: Any, mode: Mode, request: Request
     ) -> Any:
         if isinstance(payload, list):
             output = []
             for item in payload:
-                processed = await self._response_payload(server, session, item, mode)
+                processed = await self._response_payload(server, session, item, mode, request)
                 if processed is not None:
                     output.append(processed)
             return output
         if isinstance(payload, dict):
-            return await self._response_message(server, session, payload, mode)
+            return await self._response_message(server, session, payload, mode, request)
         await self._record(
             CallContext(server, session, None), Direction.SERVER_TO_CLIENT, None, payload, mode
         )
@@ -491,7 +546,7 @@ class Relay:
                         )
                 return JSONResponse(errors) if errors else Response(status_code=202)
             for item in messages:
-                error = await self._request_message(server, session, item, mode)
+                error = await self._request_message(server, session, item, mode, request)
                 if error is not None:
                     return JSONResponse(error) if "id" in item else Response(status_code=202)
         headers = relay_headers(request.headers)
@@ -555,7 +610,7 @@ class Relay:
                             yield event.encode()
                             continue
                         output = await self._response_payload(
-                            server, response_session, message, mode
+                            server, response_session, message, mode, request
                         )
                         if output is None:
                             continue
@@ -619,7 +674,7 @@ class Relay:
                     mode,
                 )
             else:
-                output = await self._response_payload(server, response_session, data, mode)
+                output = await self._response_payload(server, response_session, data, mode, request)
                 if output is None:
                     output = rpc_error(data.get("id"), -32603, "Invalid upstream message")
                 if output != data:
