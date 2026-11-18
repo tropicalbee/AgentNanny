@@ -18,9 +18,12 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_serve_wiring(workspace_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    policy = workspace_tmp / "policy.yaml"
+    policy.write_text("mode: enforce\n", encoding="utf-8")
     path = workspace_tmp / "runtime.yaml"
     path.write_text(
         f"db_path: {workspace_tmp.as_posix()}/audit.db\n"
+        f"policy_path: {policy.as_posix()}\n"
         "listen: {host: 127.0.0.1, port: 8989}\n"
         "tls: {cert: cert.pem, key: key.pem}\n",
         encoding="utf-8",

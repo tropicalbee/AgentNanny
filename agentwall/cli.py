@@ -17,6 +17,7 @@ from agentwall.approval import ApprovalQueue
 from agentwall.audit.redact import redact_text
 from agentwall.audit.store import AuditStore
 from agentwall.config import load_runtime_config
+from agentwall.detect.judge import JudgeConfigError
 from agentwall.proxy.app import create_app
 
 
@@ -77,10 +78,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.exit(2, "agentwall: invalid or unreadable runtime configuration\n")
     store = AuditStore(config.db_path)
     try:
+        try:
+            inspector = wiring.build_inspector(config, store)
+        except JudgeConfigError as exc:
+            # The message names a setting or an environment variable, never its value.
+            parser.exit(2, f"agentwall: {exc}\n")
+        except (OSError, ValidationError, YAMLError):
+            parser.exit(2, "agentwall: invalid or unreadable policy or judge configuration\n")
         app = create_app(
             config,
             store,
-            wiring.build_inspector(config, store),
+            inspector,
             wiring.build_hold_handler(config, store),
         )
         uvicorn.run(

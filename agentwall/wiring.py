@@ -1,13 +1,58 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from agentwall.approval import ApprovalQueue, QueueHoldHandler
 from agentwall.audit.store import AuditStore
 from agentwall.config import RuntimeConfig
-from agentwall.detect.base import DenyingHoldHandler, HoldHandler, Inspector, PassThroughInspector
+from agentwall.detect.base import DetectionLayer, HoldHandler, Inspector
+from agentwall.detect.fingerprint import FingerprintLayer, FingerprintStore
+from agentwall.detect.judge import build_judge_layer
+from agentwall.detect.pipeline import Pipeline
+from agentwall.detect.rules import RulesLayer
+from agentwall.policy import Policy, load_policy
+
+DEFAULT_LAYERS = ("fingerprint", "rules", "judge")
+
+
+def build_pipeline(
+    config: RuntimeConfig,
+    store: AuditStore,
+    policy: Policy,
+    layers: Sequence[str] = DEFAULT_LAYERS,
+) -> Pipeline:
+    """Build the detection pipeline with the named layers, always in the default order.
+
+    "judge" is skipped when judge.enabled is false. Raises JudgeConfigError when the judge
+    is enabled but misconfigured, and ValueError for an unknown layer name.
+    """
+    unknown = set(layers) - set(DEFAULT_LAYERS)
+    if unknown:
+        raise ValueError("unknown detection layer: " + ", ".join(sorted(unknown)))
+    built: list[DetectionLayer] = []
+    if "fingerprint" in layers:
+        built.append(
+            FingerprintLayer(
+                FingerprintStore(config.db_path),
+                lambda server: policy.for_server(server).new_tools.value,
+            )
+        )
+    if "rules" in layers:
+        built.append(RulesLayer(policy))
+    if "judge" in layers:
+        judge = build_judge_layer(config.judge, config.db_path)
+        if judge is not None:
+            built.append(judge)
+    return Pipeline(policy, built, store)
 
 
 def build_inspector(config: RuntimeConfig, store: AuditStore) -> Inspector:
-    return PassThroughInspector()
+    return build_pipeline(config, store, load_policy(config.policy_path))
 
 
 def build_hold_handler(config: RuntimeConfig, store: AuditStore) -> HoldHandler:
-    return DenyingHoldHandler()
+    return QueueHoldHandler(
+        ApprovalQueue(config.db_path),
+        FingerprintStore(config.db_path),
+        config.approval_timeout_s,
+    )
