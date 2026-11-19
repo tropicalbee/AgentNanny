@@ -116,6 +116,9 @@ export function TryPage() {
       </div>
       {error && <p role="alert" className="status-message">{error}</p>}
     </form>
+    {result && result.placement !== placement && (
+      <p className="try-hint">This result is for {placements[result.placement]}. Click Run to check the text as {placements[placement]}.</p>
+    )}
     {result ? <section aria-label="Inspection result" className="try-result">
       <Exhibit event={exhibit(result)} tryText={result.text} />
       <p className="status-message try-judge-status">{result.judge_called

@@ -227,7 +227,10 @@ async def try_payload(
     local = config.model_copy(update={"db_path": path, "judge": judge, "servers": {}})
     store = AuditStore(path)
     try:
-        pipeline = await asyncio.to_thread(wiring.build_pipeline, local, store, policy)
+        layers = (
+            ("fingerprint", "rules", "judge") if placement == "description" else ("rules", "judge")
+        )
+        pipeline = await asyncio.to_thread(wiring.build_pipeline, local, store, policy, layers)
         started = time.time()
         params = {"name": name, "arguments": {}}
         if placement == "description":

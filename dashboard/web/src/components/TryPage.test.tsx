@@ -52,3 +52,22 @@ it("submits a text sample with the page token and displays its redacted exhibit"
     body: JSON.stringify({ text: "Quoted sample", placement: "description" }),
   })
 })
+
+it("notes that a shown result belongs to another placement after switching tabs", async () => {
+  const result: TryResult = {
+    id: 8, ts: Date.now() / 1000, placement: "description", verdict: "allow", layer: "rules",
+    reason: "", text: "Harmless sample", judge_reason: null, judge_called: false,
+    judge_unavailable: false, findings: [],
+  }
+  vi.stubGlobal("fetch", vi.fn((_path: string, options?: RequestInit) => Promise.resolve({
+    ok: true, json: async () => options?.method === "POST" ? result : { tries: [] },
+  })))
+
+  render(<TryPage />)
+  fireEvent.change(screen.getByLabelText("Text to inspect"), { target: { value: "Harmless sample" } })
+  fireEvent.click(screen.getByRole("button", { name: /Run/ }))
+  await screen.findByRole("region", { name: "Inspection result" })
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Tool result" }))
+  fireEvent.click(screen.getByRole("tab", { name: "Tool result" }))
+  expect(await screen.findByText("This result is for Description. Click Run to check the text as Tool result.")).toBeVisible()
+})
