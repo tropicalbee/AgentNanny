@@ -1,18 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import {
-  Activity, ArrowDown, ArrowLeft, ArrowRight, ChevronDown, FileClock, FlaskConical,
-  Moon, ScrollText, ShieldAlert, Sun, Wrench,
+  ArrowDown, ArrowLeft, ArrowRight, ChevronDown, FileClock, FlaskConical,
+  Moon, Radio, ScrollText, ShieldAlert, Sun, WifiOff, Wrench,
 } from "lucide-react"
-import { AgentWallWordmark, BrickMascot } from "@/components/brand/AgentWallMark"
+import { AgentWallWordmark } from "@/components/brand/AgentWallMark"
+import { EmptyHero } from "@/components/EmptyHero"
 import { Button } from "@/components/ui/button"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Separator } from "@/components/ui/separator"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
-  SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
-  SidebarProvider, SidebarTrigger, useSidebar,
-} from "@/components/ui/sidebar"
+  NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList,
+  NavigationMenuTrigger, navigationMenuTriggerStyle,
+} from "@/components/ui/navigation-menu"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Toaster } from "@/components/ui/sonner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -21,6 +22,7 @@ import { Exhibit, VerdictLabel } from "@/components/Exhibit"
 import { Tools } from "@/components/Tools"
 import { TryPage } from "@/components/TryPage"
 import { usePoll } from "@/api"
+import { cn } from "@/lib/utils"
 import {
   eventPoint, formatDate, formatTime, verdictLabels, type Approvals as ApprovalData,
   type Counts, type EventDetail, type Events, type Summary, type Tool, type Verdict, type WindowSize,
@@ -28,27 +30,20 @@ import {
 
 const groups = [
   { label: "Inspect", items: [
-    { id: "evidence", title: "Evidence", icon: ShieldAlert },
-    { id: "audit", title: "Audit log", icon: ScrollText },
-    { id: "try", title: "Try it", icon: FlaskConical },
+    { id: "evidence", title: "Evidence", icon: ShieldAlert, description: "Every catch, quoted as evidence" },
+    { id: "audit", title: "Audit log", icon: ScrollText, description: "Every message AgentWall inspected" },
+    { id: "try", title: "Try it", icon: FlaskConical, description: "Inspect one piece of text with the live layers" },
   ] },
   { label: "Control", items: [
-    { id: "approvals", title: "Approvals", icon: FileClock },
-    { id: "tools", title: "Tools", icon: Wrench },
-  ] },
-  { label: "Overview", items: [
-    { id: "traffic", title: "Traffic", icon: Activity },
+    { id: "approvals", title: "Approvals", icon: FileClock, description: "Calls and results waiting for a human decision" },
+    { id: "tools", title: "Tools", icon: Wrench, description: "Pinned tool definitions and rug pulls" },
   ] },
 ] as const
-type Page = (typeof groups)[number]["items"][number]["id"]
-const titles = Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.id, item.title]))) as Record<Page, string>
-const subtitles: Record<Page, string> = {
-  evidence: "Every catch, quoted as evidence",
-  audit: "Every message AgentWall inspected",
-  try: "Inspect one piece of text with the live layers",
-  approvals: "Calls and results waiting for a human decision",
-  tools: "Pinned tool definitions and rug pulls",
-  traffic: "Messages inspected over time",
+const traffic = { id: "traffic", title: "Traffic", description: "Messages inspected over time" } as const
+type Page = (typeof groups)[number]["items"][number]["id"] | typeof traffic.id
+const pages = {} as Record<Page, { title: string; description: string }>
+for (const item of [...groups.flatMap((group): readonly { id: Page; title: string; description: string }[] => group.items), traffic]) {
+  pages[item.id] = item
 }
 type Filter = "server" | "verdict" | "layer"
 type AuditFilters = Record<Filter, string> & { window: WindowSize | "" }
@@ -66,48 +61,52 @@ function catches(counts?: Counts) {
   return counts ? counts.flagged + counts.held + counts.blocked : 0
 }
 
-function SidebarNav({ page, onNavigate, counts, offline, dark, onTheme }: {
-  page: Page; onNavigate: (page: Page) => void; counts?: Counts; offline: boolean; dark: boolean; onTheme: () => void
-}) {
-  const { setOpenMobile } = useSidebar()
-  return <Sidebar variant="inset">
-    <SidebarHeader className="px-3 pt-4 pb-3"><AgentWallWordmark /></SidebarHeader>
-    <SidebarContent>
-      <nav aria-label="Dashboard">
-        {groups.map((group) => <SidebarGroup key={group.label}>
-          <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.items.map(({ id, title, icon: Icon }) => {
-                const count = id === "evidence" ? catches(counts) : id === "approvals" ? counts?.pending_approvals : 0
-                return <SidebarMenuItem key={id}>
-                  <SidebarMenuButton isActive={page === id} aria-current={page === id ? "page" : undefined}
-                    onClick={() => { onNavigate(id); setOpenMobile(false) }}>
-                    <Icon /> <span>{title}</span>
-                  </SidebarMenuButton>
-                  {Boolean(count) && <SidebarMenuBadge className="tabular"
-                    data-alert={id === "approvals" || undefined}>{count}</SidebarMenuBadge>}
-                </SidebarMenuItem>
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>)}
-      </nav>
-    </SidebarContent>
-    <SidebarFooter className="gap-1 px-3 pb-4">
-      <div className="connection" data-offline={offline}>
-        <span className="connection-dot" aria-hidden="true" />
-        <span>{offline ? "Audit log unreachable" : "Watching the audit log"}</span>
-      </div>
-      <Button variant="ghost" size="sm" className="justify-start text-muted-foreground" onClick={onTheme}>
-        {dark ? <Sun /> : <Moon />}{dark ? "Light appearance" : "Dark appearance"}
-      </Button>
-    </SidebarFooter>
-  </Sidebar>
+function TopNav({ page, onNavigate, counts }: { page: Page; onNavigate: (page: Page) => void; counts?: Counts }) {
+  const pending = counts?.pending_approvals ?? 0
+  return <NavigationMenu viewport={false} className="top-nav" aria-label="Dashboard">
+    <NavigationMenuList>
+      {groups.map((group) => <NavigationMenuItem key={group.label}>
+        <NavigationMenuTrigger className="nav-trigger"
+          data-active={group.items.some((item) => item.id === page) ? "true" : undefined}>
+          {group.label}
+          {group.label === "Control" && pending > 0 && <span className="nav-count tabular"
+            aria-label={pending + " pending " + (pending === 1 ? "approval" : "approvals")}>{pending}</span>}
+        </NavigationMenuTrigger>
+        <NavigationMenuContent className="nav-panel">
+          <ul>{group.items.map(({ id, title, icon: Icon, description }) => {
+            const count = id === "evidence" ? catches(counts) : id === "approvals" ? pending : 0
+            return <li key={id}>
+              <NavigationMenuLink asChild active={page === id}>
+                <button type="button" className="nav-link" aria-current={page === id ? "page" : undefined}
+                  onClick={() => onNavigate(id)}>
+                  <Icon aria-hidden="true" />
+                  <span>
+                    <span className="nav-link-title">{title}{count > 0 && <span className="tabular">{count}</span>}</span>
+                    <span className="nav-link-description">{description}</span>
+                  </span>
+                </button>
+              </NavigationMenuLink>
+            </li>
+          })}</ul>
+        </NavigationMenuContent>
+      </NavigationMenuItem>)}
+      <NavigationMenuItem>
+        <NavigationMenuLink asChild active={page === traffic.id}>
+          <button type="button" className={cn(navigationMenuTriggerStyle(), "nav-trigger")}
+            data-active={page === traffic.id ? "true" : undefined}
+            aria-current={page === traffic.id ? "page" : undefined} onClick={() => onNavigate(traffic.id)}>
+            {traffic.title}
+          </button>
+        </NavigationMenuLink>
+      </NavigationMenuItem>
+    </NavigationMenuList>
+  </NavigationMenu>
 }
 
-function TimeWindow({ value, onChange }: { value: WindowSize; onChange: (value: WindowSize) => void }) {
-  return <Tabs value={value} onValueChange={(next) => onChange(next as WindowSize)}>
+function TimeWindow({ value, onChange, className }: {
+  value: WindowSize; onChange: (value: WindowSize) => void; className?: string
+}) {
+  return <Tabs value={value} onValueChange={(next) => onChange(next as WindowSize)} className={className}>
     <TabsList aria-label="Time window" className="h-8">
       {windows.map((window) => <TabsTrigger key={window} value={window} className="px-3 text-xs">{window}</TabsTrigger>)}
     </TabsList>
@@ -153,12 +152,10 @@ function Pagination({ offset, more, onPage }: { offset: number; more: boolean; o
 }
 
 function EmptyCatches({ size, onWiden }: { size: WindowSize; onWiden?: () => void }) {
-  return <div className="empty-hero">
-    <BrickMascot className="w-40" />
-    <p className="empty-title">Nothing caught in the last {windowNames[size]}</p>
-    <p className="empty-text">Flagged, held, and blocked messages land here the moment AgentWall stops them.</p>
+  return <EmptyHero title={"Nothing caught in the last " + windowNames[size]}
+    text="Flagged, held, and blocked messages land here the moment AgentWall stops them.">
     {onWiden && <Button variant="outline" size="sm" onClick={onWiden}>Look further back</Button>}
-  </div>
+  </EmptyHero>
 }
 
 function Evidence({ size, setSize, summary, onMetric }: {
@@ -191,7 +188,9 @@ function Evidence({ size, setSize, summary, onMetric }: {
                 <span className="exhibit-number">#{event.id}</span>
                 <span className="row-title" dir="auto">{event.tool ?? eventPoint(event)}</span>
                 <VerdictLabel verdict={event.verdict} />
-                <span className="row-meta" dir="auto">{event.server} · {eventPoint(event)} · {formatTime(event.ts)}</span>
+                <span className="row-meta">
+                  <span dir="auto">{event.server}</span><span>{eventPoint(event)}</span><span>{formatTime(event.ts)}</span>
+                </span>
               </button>
             </li>)}</ol>}
           <Pagination offset={offset} more={page.data.more} onPage={(value) => { setOffset(value); setSelection(undefined) }} />
@@ -236,7 +235,11 @@ function FilterMenu({ label, value, options, onChange }: {
 function Audit({ filters, onFilters }: { filters: AuditFilters; onFilters: (filters: AuditFilters) => void }) {
   const [offset, setOffset] = useState(0)
   const [id, setId] = useState<number | null>(null)
-  const params = new URLSearchParams({ ...filters, limit: String(pageSize), offset: String(offset) })
+  // Unset filters are left out: the API rejects an empty window.
+  const params = new URLSearchParams({
+    ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+    limit: String(pageSize), offset: String(offset),
+  })
   const events = usePoll<Events>("/events?" + params)
   const detail = usePoll<EventDetail>(id ? "/events/" + id : null)
   function setFilter(filter: Filter, value: string) {
@@ -251,13 +254,17 @@ function Audit({ filters, onFilters }: { filters: AuditFilters; onFilters: (filt
         onChange={(value) => setFilter("server", value)} />
       <FilterMenu label="Layer" value={filters.layer} options={events.data?.filters.layer ?? []}
         onChange={(value) => setFilter("layer", value)} />
-      {filters.window && <Button variant="ghost" size="sm" onClick={() => {
-        setOffset(0); onFilters({ ...filters, window: "" })
-      }}>Last {filters.window} · Show all time</Button>}
+      {filters.window && <>
+        <span className="filter-note">Showing the last {filters.window}</span>
+        <Button variant="link" size="sm" onClick={() => { setOffset(0); onFilters({ ...filters, window: "" }) }}>
+          Show all time
+        </Button>
+      </>}
     </div>
     <Pending error={events.error}>
       {events.data ? <>
-        {events.data.events.length === 0 ? <p className="empty-state">Matching audit events will appear here as traffic is recorded.</p>
+        {events.data.events.length === 0 ? <EmptyHero small title="No matching events"
+          text="Matching audit events will appear here as traffic is recorded." />
           : <div className="table-frame"><Table>
             <TableHeader><TableRow>
               <TableHead className="pl-4"><ArrowDown className="inline size-3" /> Time</TableHead>
@@ -300,11 +307,11 @@ function Audit({ filters, onFilters }: { filters: AuditFilters; onFilters: (filt
 function Traffic({ summary, size, onMetric }: { summary?: Summary; size: WindowSize; onMetric: (key: keyof Counts) => void }) {
   return <div className="page-content">
     <Metrics counts={summary?.counts} keys={["messages", "flagged", "held", "blocked", "judge_calls", "pending_approvals"]} onMetric={onMetric} />
-    <section className="panel">
-      <header className="panel-header">
-        <h2>Messages per bucket</h2>
-        <p>Blocked messages are drawn in red.</p>
-      </header>
+    <Card className="panel">
+      <CardHeader className="panel-header">
+        <CardTitle className="panel-title"><h2>Messages over time</h2></CardTitle>
+        <CardDescription>Allowed, flagged, and held in grey; blocked in red.</CardDescription>
+      </CardHeader>
       {summary && summary.counts.messages > 0
         ? <Suspense fallback={<p className="empty-state">Loading chart…</p>}>
           <TrafficChart series={summary.series} size={size} />
@@ -312,7 +319,7 @@ function Traffic({ summary, size, onMetric }: { summary?: Summary; size: WindowS
         : <p className="empty-state">{summary
           ? "Message volume will appear here when AgentWall records traffic in this window."
           : "Loading traffic…"}</p>}
-    </section>
+    </Card>
   </div>
 }
 
@@ -329,7 +336,7 @@ export default function App() {
   const tools = usePoll<{ tools: Tool[] }>(page === "tools" ? "/tools" : null)
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark)
+    document.documentElement.dataset.theme = dark ? "dark" : "light"
     try { localStorage.setItem("agentwall-theme", dark ? "dark" : "light") } catch { /* storage may be blocked */ }
   }, [dark])
 
@@ -341,6 +348,9 @@ export default function App() {
     if (catches(counts) === 0 && next) setWindowSize(next)
     else picked.current = true
   }, [summary.data, windowSize])
+
+  const offline = Boolean(summary.error)
+  const timed = page === "evidence" || page === "traffic"
 
   function chooseWindow(value: WindowSize) {
     picked.current = true
@@ -354,45 +364,56 @@ export default function App() {
     setPage("audit")
   }
 
+  const current = pages[page]
   return <TooltipProvider delayDuration={300}>
-    <SidebarProvider style={{ "--sidebar-width": "15rem" } as CSSProperties}>
-      <SidebarNav page={page} onNavigate={setPage} counts={summary.data?.counts}
-        offline={Boolean(summary.error)} dark={dark} onTheme={() => setDark(!dark)} />
-      <SidebarInset className="dashboard-main">
-        <header className="topbar">
+    <header className="appbar">
+      <div className="appbar-inner">
+        <button type="button" className="brand-link" aria-label="AgentWall, open Evidence" onClick={() => setPage("evidence")}>
+          <AgentWallWordmark />
+        </button>
+        <TopNav page={page} onNavigate={setPage} counts={summary.data?.counts} />
+        <div className="appbar-tools">
+          {timed && <TimeWindow value={windowSize} onChange={chooseWindow} className="appbar-window" />}
+          <span className="live" data-offline={offline} role="status">
+            {offline ? <WifiOff aria-hidden="true" /> : <Radio aria-hidden="true" />}
+            <span className="live-text">{offline ? "Offline" : "Live"}</span>
+            <span className="sr-only">{offline ? ", the audit log is unreachable" : ", refreshing every 2 seconds"}</span>
+          </span>
           <Tooltip>
-            <TooltipTrigger asChild><SidebarTrigger className="-ml-1" /></TooltipTrigger>
-            <TooltipContent>Toggle sidebar</TooltipContent>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={dark ? "Use light appearance" : "Use dark appearance"}
+                onClick={() => setDark(!dark)}>
+                {dark ? <Sun /> : <Moon />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{dark ? "Light appearance" : "Dark appearance"}</TooltipContent>
           </Tooltip>
-          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-5" />
-          <div className="min-w-0">
-            <h1 className="topbar-title">{titles[page]}</h1>
-            <p className="topbar-subtitle">{subtitles[page]}</p>
-          </div>
-          <div className="ml-auto flex items-center gap-3">
-            {(page === "evidence" || page === "traffic") && <TimeWindow value={windowSize} onChange={chooseWindow} />}
-            <span className="live" data-offline={Boolean(summary.error)}>
-              <span className="live-dot" aria-hidden="true" />{summary.error ? "Offline" : "Live"}
-            </span>
-          </div>
-        </header>
-        {page === "evidence" && <Evidence size={windowSize} setSize={chooseWindow} summary={summary} onMetric={showMetric} />}
-        {page !== "evidence" && <div className="dashboard-page">
-          {page === "audit" && <Audit filters={filters} onFilters={setFilters} />}
-          {page === "try" && <TryPage />}
-          {page === "traffic" && <Pending error={summary.error}>
-            <Traffic summary={summary.data} size={windowSize} onMetric={showMetric} />
-          </Pending>}
-          {page === "approvals" && <Pending error={approvals.error}>
-            {approvals.data ? <Approvals data={approvals.data} onChanged={() => { approvals.refresh(); summary.refresh() }} />
-              : !approvals.error && <p className="empty-state">Loading approvals…</p>}
-          </Pending>}
-          {page === "tools" && <Pending error={tools.error}>
-            {tools.data ? <Tools tools={tools.data.tools} onChanged={tools.refresh} />
-              : !tools.error && <p className="empty-state">Loading tools…</p>}
-          </Pending>}
-        </div>}
-      </SidebarInset>
-    </SidebarProvider>
+        </div>
+      </div>
+    </header>
+    <main className="page" data-page={page}>
+      <div className="page-head">
+        <div>
+          <h1>{current.title}</h1>
+          <p>{current.description}</p>
+        </div>
+        {timed && <TimeWindow value={windowSize} onChange={chooseWindow} className="page-head-window" />}
+      </div>
+      {page === "evidence" && <Evidence size={windowSize} setSize={chooseWindow} summary={summary} onMetric={showMetric} />}
+      {page === "audit" && <Audit filters={filters} onFilters={setFilters} />}
+      {page === "try" && <TryPage />}
+      {page === "traffic" && <Pending error={summary.error}>
+        <Traffic summary={summary.data} size={windowSize} onMetric={showMetric} />
+      </Pending>}
+      {page === "approvals" && <Pending error={approvals.error}>
+        {approvals.data ? <Approvals data={approvals.data} onChanged={() => { approvals.refresh(); summary.refresh() }} />
+          : !approvals.error && <p className="empty-state">Loading approvals…</p>}
+      </Pending>}
+      {page === "tools" && <Pending error={tools.error}>
+        {tools.data ? <Tools tools={tools.data.tools} onChanged={tools.refresh} />
+          : !tools.error && <p className="empty-state">Loading tools…</p>}
+      </Pending>}
+    </main>
+    <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
   </TooltipProvider>
 }

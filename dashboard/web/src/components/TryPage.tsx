@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react"
-import { ScanText } from "lucide-react"
+import { Copy, ScanText } from "lucide-react"
+import { toast } from "sonner"
 import { ApiError, post, usePoll } from "@/api"
-import { BrickMascot } from "@/components/brand/AgentWallMark"
+import { EmptyHero } from "@/components/EmptyHero"
 import { Exhibit, VerdictLabel } from "@/components/Exhibit"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { formatDate, type EventDetail, type Placement, type TryResult } from "@/data"
 
 const placements: Record<Placement, string> = {
@@ -19,6 +21,39 @@ function exhibit(result: TryResult): EventDetail {
     direction: result.placement === "arguments" ? "c2s" : "s2c", action: "inspected", latency_ms: null,
     payload: result.text, payload_json: null, mode: "enforce", approvals: [], truncated: 0,
     judge_unavailable: Number(result.judge_unavailable),
+  }
+}
+
+const unprintable = /[\p{C}\p{Zl}\p{Zp}\p{Zs}]/u
+
+// Mirrors _try_field in agentwall/cli.py: non-printable characters become \uXXXX.
+function field(value: string) {
+  return Array.from(value, (char) => unprintable.test(char) && char !== " "
+    ? `\\u${char.codePointAt(0)!.toString(16).padStart(4, "0")}` : char).join("")
+}
+
+function terminalLines(result: TryResult) {
+  const lines = [`${result.verdict} (${result.layer})`]
+  if (result.reason) lines.push(field(result.reason))
+  for (const finding of result.findings) {
+    lines.push([field(finding.rule_id), finding.severity, field(finding.field), field(finding.span)].join("\t"))
+  }
+  if (result.judge_reason) lines.push(`Judge reason: ${field(result.judge_reason)}`)
+  lines.push(`Judge called: ${result.judge_called ? "yes" : "no"}`)
+  if (result.judge_unavailable) lines.push("Judge unavailable")
+  return lines
+}
+
+function tryCommand(result: TryResult) {
+  return `agentwall try "${result.text.replace(/[\\"$`]/g, "\\$&")}" --as ${result.placement}`
+}
+
+async function copyCommand(command: string) {
+  try {
+    await navigator.clipboard.writeText(command)
+    toast("Command copied.")
+  } catch {
+    toast.error("Could not copy the command.")
   }
 }
 
@@ -65,9 +100,12 @@ export function TryPage() {
       <Textarea id="try-text" value={text} onChange={(event) => setText(event.currentTarget.value)}
         disabled={busy} aria-invalid={bytes > maxBytes} aria-describedby="try-length" dir="auto" />
       <div className="try-form-footer">
-        <span id="try-length" className="section-label tabular">{bytes.toLocaleString()} / 8,192 bytes</span>
+        <span className="try-hints">
+          <span id="try-length" className="try-hint tabular">{bytes.toLocaleString()} / 8,192 bytes</span>
+          <span className="try-hint">At most one judge call per run</span>
+        </span>
         <Button type="submit" disabled={busy || !text.trim() || bytes > maxBytes}>
-          <ScanText /> {busy ? "Inspecting…" : "Run · At most one judge call"}
+          <ScanText /> {busy ? "Inspecting…" : "Run"}
         </Button>
       </div>
       {error && <p role="alert" className="status-message">{error}</p>}
@@ -77,11 +115,29 @@ export function TryPage() {
       <p className="status-message try-judge-status">{result.judge_called
         ? "Judge called for this inspection."
         : "No judge call was made for this inspection."}</p>
-    </section> : <div className="empty-hero empty-hero-small">
-      <BrickMascot className="w-32" />
-      <p className="empty-title">Brick is ready</p>
-      <p className="empty-text">Paste a suspicious tool description, call argument, or tool result above and run it.</p>
-    </div>}
+      <section className="terminal" aria-label="Command line equivalent">
+        <div className="terminal-head">
+          <h3 className="terminal-title">Command line</h3>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="sm" className="terminal-copy" onClick={() => void copyCommand(tryCommand(result))}>
+                  <Copy /> Copy command
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy to the clipboard</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+        <pre className="terminal-body" dir="ltr">
+          <span className="terminal-prompt" aria-hidden="true">$ </span>{tryCommand(result)}{"\n"}
+          {terminalLines(result).map((line, index) => (
+            <span key={index} className="terminal-line" data-critical={index === 0 && result.verdict === "block" ? "true" : undefined}>{line}{"\n"}</span>
+          ))}
+        </pre>
+      </section>
+    </section> : <EmptyHero small title="Brick is ready"
+      text="Paste a suspicious tool description, call argument, or tool result above and run it." />}
     <section>
       <h2 className="section-label">Recent tries</h2>
       {history.error && <p className="status-message" role="status">Try history is temporarily unavailable.</p>}

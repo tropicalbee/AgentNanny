@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 import { Check, X } from "lucide-react"
-import { BrickMascot } from "@/components/brand/AgentWallMark"
+import { toast } from "sonner"
+import { EmptyHero } from "@/components/EmptyHero"
+import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ApiError, post } from "@/api"
@@ -23,23 +25,33 @@ function PendingApproval({ approval, onChanged, onStatus }: {
     onStatus("")
     try {
       await post("/approvals/" + encodeURIComponent(approval.id), { approve })
-      onStatus(approve ? "Approval recorded." : "Denial recorded.")
+      const message = approve ? "Approval recorded." : "Denial recorded."
+      onStatus(message)
+      toast(message)
       onChanged()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        onStatus("This approval has already been decided or has expired.")
+        const message = "This approval has already been decided or has expired."
+        onStatus(message)
+        toast.error(message)
         onChanged()
-      } else onStatus("Could not record the decision. Try again.")
+      } else {
+        const message = "Could not record the decision. Try again."
+        onStatus(message)
+        toast.error(message)
+      }
     } finally {
       setBusy(false)
     }
   }
 
   const total = Math.max(1, approval.expires_at - approval.created_at)
-  return <li className="pending-approval">
+  const kindLabel = approval.kind === "call" ? "Tool call" : approval.kind === "result" ? "Tool result" : approval.kind
+  const fraction = Math.min(1, remaining / total)
+  return <li><Card className="pending-approval">
     <div className="pending-body">
-      <p className="pending-kicker" dir="auto">{approval.server} · {approval.kind}</p>
       <h3 dir="auto">{approval.tool ?? approval.kind}</h3>
+      <p className="pending-meta"><span dir="auto">{approval.server}</span><span>{kindLabel}</span></p>
       <p className="pending-summary" dir="auto">{approval.summary}</p>
       {approval.reason && <p className="empty-inline" dir="auto">{approval.reason}</p>}
     </div>
@@ -55,9 +67,9 @@ function PendingApproval({ approval, onChanged, onStatus }: {
       </div>
     </div>
     <div className="countdown-track" aria-hidden="true">
-      <span style={{ width: Math.min(100, (remaining / total) * 100) + "%" }} />
+      <span style={{ transform: "scaleX(" + fraction + ")" }} />
     </div>
-  </li>
+  </Card></li>
 }
 
 export function Approvals({ data, onChanged }: { data: ApprovalData; onChanged: () => void }) {
@@ -65,12 +77,9 @@ export function Approvals({ data, onChanged }: { data: ApprovalData; onChanged: 
   return <div className="page-content">
     <section>
       <h2 className="section-label">Waiting for you</h2>
-      <p className="status-message" role="status">{status}</p>
-      {data.pending.length === 0 ? <div className="empty-hero empty-hero-small">
-        <BrickMascot className="w-28" />
-        <p className="empty-title">Nothing is waiting</p>
-        <p className="empty-text">When a risky call is held, it waits here until you approve or deny it.</p>
-      </div>
+      <p className="sr-only" role="status">{status}</p>
+      {data.pending.length === 0
+        ? <EmptyHero small title="Nothing is waiting" text="When a risky call is held, it waits here until you approve or deny it." />
         : <ul className="pending-list">{data.pending.map((approval) => (
           <PendingApproval key={approval.id} approval={approval} onChanged={onChanged} onStatus={setStatus} />
         ))}</ul>}
@@ -87,8 +96,8 @@ export function Approvals({ data, onChanged }: { data: ApprovalData; onChanged: 
             <TableCell dir="auto">{approval.tool ?? approval.kind}</TableCell>
             <TableCell dir="auto">{approval.server}</TableCell>
             <TableCell className="capitalize">{approval.status}</TableCell>
-            <TableCell>{approval.decided_by ?? "—"}</TableCell>
-            <TableCell>{approval.decided_at === null ? "—" : formatDate(approval.decided_at)}</TableCell>
+            <TableCell>{approval.decided_by ?? "None"}</TableCell>
+            <TableCell>{approval.decided_at === null ? "Not recorded" : formatDate(approval.decided_at)}</TableCell>
           </TableRow>)}</TableBody>
         </Table></div>}
     </section>

@@ -96,9 +96,9 @@ export function formatTime(ts: number, seconds = false) {
   })
 }
 
-export function formatDate(ts: number) {
+export function formatDate(ts: number, seconds = false) {
   return new Date(ts * 1000).toLocaleString(undefined, {
-    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}),
   })
 }
 

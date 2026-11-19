@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react"
 import { Check, FileCheck, Fingerprint, ListChecks, Scale, Shield, Undo2 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { ApiError, post } from "@/api"
-import { eventPoint, formatDate, formatTime, verdictLabels, type EventDetail, type EventRow, type Tool } from "@/data"
+import { eventPoint, formatDate, verdictLabels, type EventDetail, type EventRow, type Tool } from "@/data"
 
 const layers = ["fingerprint", "rules", "judge", "policy"]
 const redactions = /\[REDACTED:([^\]\r\n]+)\]/g
@@ -126,18 +127,25 @@ export function ReallowButton({ tool, onChanged }: { tool: Tool; onChanged: () =
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState("")
 
+  // The toast is the visible feedback; the status line keeps it for screen readers.
+  function announce(text: string, failed = false) {
+    setMessage(text)
+    if (failed) toast.error(text)
+    else toast(text)
+  }
+
   async function reallow() {
     setPending(true)
     setMessage("")
     try {
       await post("/tools/reallow", { server: tool.server, tool: tool.tool, hash: tool.current_hash })
-      setMessage("Tool version re-allowed.")
+      announce("Tool version re-allowed.")
       onChanged()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setMessage("The tool version changed. Review its current definition before re-allowing.")
+        announce("The tool version changed. Review its current definition before re-allowing.", true)
         onChanged()
-      } else setMessage("Could not re-allow this tool version.")
+      } else announce("Could not re-allow this tool version.", true)
     } finally {
       setPending(false)
     }
@@ -147,7 +155,7 @@ export function ReallowButton({ tool, onChanged }: { tool: Tool; onChanged: () =
     <Button variant="outline" size="sm" disabled={pending} onClick={() => void reallow()}>
       <Undo2 /> Re-allow {tool.tool}
     </Button>
-    {message && <p className="status-message" role="status">{message}</p>}
+    {message && <p className="sr-only" role="status">{message}</p>}
   </div>
 }
 
@@ -170,15 +178,16 @@ export function Exhibit({ event, tools = [], onChanged, onClose, tryText }: {
   return <article className="exhibit" data-critical={critical}>
     <header className="exhibit-header">
       <div>
-        <p className="exhibit-number">{tryText === undefined ? "Exhibit" : "Try"} {event.id}{category && " / " + category}</p>
         <h2>{headline(event)}</h2>
         {event.reason && <p className="exhibit-reason" dir="auto">{event.reason}</p>}
         {outcomes[event.action] && <p className="exhibit-outcome">{outcomes[event.action]}</p>}
       </div>
       <div className="exhibit-seal">
         <VerdictLabel verdict={event.verdict} />
-        <p dir="auto">{event.server} · {event.tool ?? eventPoint(event)}</p>
-        <p>{formatDate(event.ts)} · {formatTime(event.ts, true)}</p>
+        <p className="exhibit-number">{tryText === undefined ? "Exhibit" : "Try"} {event.id}{category && " / " + category}</p>
+        <p dir="auto">{event.server}</p>
+        <p dir="auto">{event.tool ?? eventPoint(event)}</p>
+        <p><time dateTime={new Date(event.ts * 1000).toISOString()}>{formatDate(event.ts, true)}</time></p>
       </div>
     </header>
 
@@ -190,7 +199,7 @@ export function Exhibit({ event, tools = [], onChanged, onClose, tryText }: {
           const Icon = layerIcons[layer]
           return <li key={layer} data-deciding={deciding}>
             <strong><Icon aria-hidden="true" /><span className="custody-step">{index + 1}</span>{layer}</strong>
-            <span>{deciding && "Deciding layer"}{deciding && finding && " · "}
+            <span>{deciding && <span className="custody-deciding">Deciding layer</span>}
               {finding ? <code>{finding.rule_id}</code>
                 : !deciding && (layer === "judge" && event.judge_unavailable ? "Unavailable" : "No finding recorded")}
             </span>
@@ -225,8 +234,8 @@ export function Exhibit({ event, tools = [], onChanged, onClose, tryText }: {
 
     {event.approvals.length > 0 && <section>
       <h3 className="section-label">Approvals</h3>
-      <ul>{event.approvals.map((approval) => <li key={approval.id} dir="auto">
-        {approval.summary} · <strong>{approval.status}</strong>
+      <ul>{event.approvals.map((approval) => <li key={approval.id} className="approval-record">
+        <span dir="auto">{approval.summary}</span><strong>{approval.status}</strong>
       </li>)}</ul>
     </section>}
     {contained && onClose && onChanged && eligible.length > 0 && <section>

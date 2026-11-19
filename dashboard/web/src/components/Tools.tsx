@@ -1,11 +1,19 @@
 import { useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyHero } from "@/components/EmptyHero"
 import { QuotedText, ReallowButton } from "@/components/Exhibit"
 import type { Tool } from "@/data"
 
 function definition(value: Tool["definition"] | null | undefined) {
   return value ? JSON.stringify(value, null, 2) : "No pinned definition was recorded."
+}
+
+const STATUS_LABELS: Record<string, string> = { pinned: "Pinned", changed: "Changed", hidden: "Hidden" }
+
+function statusLabel(status: string) {
+  return STATUS_LABELS[status] ?? status.charAt(0).toUpperCase() + status.slice(1)
 }
 
 function ToolEntry({ tool, onChanged }: { tool: Tool; onChanged: () => void }) {
@@ -18,7 +26,7 @@ function ToolEntry({ tool, onChanged }: { tool: Tool; onChanged: () => void }) {
     <Button variant="ghost" className="tool-row" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       {expanded ? <ChevronDown /> : <ChevronRight />}
       <span className="tool-name" dir="auto">{tool.tool}</span>
-      <span className="tool-status" data-status={tool.status}>{tool.status}</span>
+      <span className="tool-status" data-status={tool.status}>{statusLabel(tool.status)}</span>
     </Button>
     {expanded && <div className="tool-detail">
       {tool.reason && <p dir="auto">{tool.reason}</p>}
@@ -44,16 +52,16 @@ export function Tools({ tools, onChanged }: { tools: Tool[]; onChanged: () => vo
     group.push(tool)
     groups.set(tool.server, group)
   }
-  if (tools.length === 0) return <p className="empty-state">Tool versions will appear here after AgentWall fingerprints a listing.</p>
+  if (tools.length === 0) return <EmptyHero small title="No tools fingerprinted yet" text="Tool versions appear here after AgentWall fingerprints a server's tool listing." />
   return <div className="page-content">{Array.from(groups, ([server, entries]) => (
-    <section key={server} className="panel">
-      <header className="panel-header">
-        <h2 dir="auto">{server}</h2>
-        <p>{entries.length} {entries.length === 1 ? "tool" : "tools"} pinned</p>
-      </header>
+    <Card key={server} className="panel">
+      <CardHeader className="panel-header">
+        <CardTitle className="panel-title"><h2 dir="auto">{server}</h2></CardTitle>
+        <CardDescription>{entries.length} {entries.length === 1 ? "tool" : "tools"} pinned</CardDescription>
+      </CardHeader>
       <ul className="tool-list">{entries.map((tool) => (
         <ToolEntry key={tool.tool} tool={tool} onChanged={onChanged} />
       ))}</ul>
-    </section>
+    </Card>
   ))}</div>
 }
