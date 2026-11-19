@@ -10,6 +10,16 @@ afterEach(() => {
   document.head.replaceChildren()
 })
 
+it("shows a helper line that follows the selected placement tab", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: async () => ({ tries: [] }) })))
+
+  render(<TryPage />)
+  expect(screen.getByText("Checked as a tool description an MCP server lists.")).toBeVisible()
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Call arguments" }))
+  fireEvent.click(screen.getByRole("tab", { name: "Call arguments" }))
+  expect(await screen.findByText("Checked as arguments the agent sends in a tool call.")).toBeVisible()
+})
+
 it("submits a text sample with the page token and displays its redacted exhibit", async () => {
   const token = document.createElement("meta")
   token.name = "agentwall-token"

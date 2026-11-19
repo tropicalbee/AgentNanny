@@ -13,6 +13,11 @@ import { formatDate, type EventDetail, type Placement, type TryResult } from "@/
 const placements: Record<Placement, string> = {
   description: "Description", arguments: "Call arguments", result: "Tool result",
 }
+const placementHints: Record<Placement, string> = {
+  description: "Checked as a tool description an MCP server lists.",
+  arguments: "Checked as arguments the agent sends in a tool call.",
+  result: "Checked as text a tool sends back to the agent.",
+}
 const maxBytes = 8192
 
 function exhibit(result: TryResult): EventDetail {
@@ -96,9 +101,10 @@ export function TryPage() {
           ))}
         </TabsList>
       </Tabs>
+      <p id="try-placement-hint" className="try-hint try-placement-hint">{placementHints[placement]}</p>
       <label htmlFor="try-text">Text to inspect</label>
       <Textarea id="try-text" value={text} onChange={(event) => setText(event.currentTarget.value)}
-        disabled={busy} aria-invalid={bytes > maxBytes} aria-describedby="try-length" dir="auto" />
+        disabled={busy} aria-invalid={bytes > maxBytes} aria-describedby="try-placement-hint try-length" dir="auto" />
       <div className="try-form-footer">
         <span className="try-hints">
           <span id="try-length" className="try-hint tabular">{bytes.toLocaleString()} / 8,192 bytes</span>

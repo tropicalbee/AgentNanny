@@ -347,7 +347,9 @@ button.metric:hover { background: var(--muted); }
 .try-form > :not(.panel-header) { margin: 0 20px; }
 .try-form > [role="tablist"], .try-form > div:first-of-type { margin-top: 16px; }
 .try-form label { margin-top: 16px; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-.try-form textarea { min-height: 140px; font: 400 14px/1.6 var(--font-mono); }
+.try-form > .try-placement-hint { margin-top: 8px; }
+/* Unlayered, so it beats the layered w-full utility; the grid stretches the textarea between the 20px margins. */
+.try-form textarea { width: auto; min-height: 140px; font: 400 14px/1.6 var(--font-mono); }
 .try-form-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 0 16px; }
 .try-hints { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .try-hint { font-size: 13px; color: var(--muted-foreground); }
