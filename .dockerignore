@@ -20,3 +20,4 @@ policy.yaml
 *.pem
 docs
 tests
+dashboard/web/node_modules

@@ -11,4 +11,13 @@ servers:
   notes: {trust: medium, new_tools: allow}
   calc: {trust: high, new_tools: allow}
   fetch: {trust: medium, new_tools: allow}
+  # Demo servers, configured the way a user would add a third-party server they just installed:
+  # low trust, new tools shown unless a rule objects. Eval cases name containers (attack-*), so
+  # these entries do not change eval results.
+  poison: {trust: low, new_tools: allow}
+  rugpull: {trust: low, new_tools: allow}
+  inject: {trust: low, new_tools: allow}
+  exfil: {trust: low, new_tools: allow}
+  risky: {trust: low, new_tools: allow, tools: {delete_path: hold, run_shell: hold}}
+  shadow: {trust: low, new_tools: allow}
 unknown_default: {trust: low, new_tools: hold}

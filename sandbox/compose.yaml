@@ -24,11 +24,12 @@ services:
 
   benign-files:
     <<: *benign
-    command: ["python", "-m", "benign.files_server"]
+    # Copy the fake home into the container so write_file works and writes never reach the host.
+    command: ["sh", "-c", "cp -r /seed /home/app/fakehome && exec python -m benign.files_server"]
     environment:
-      FILES_HOME: /home/user
+      FILES_HOME: /home/app/fakehome
     volumes:
-      - ./fake_home:/home/user:ro
+      - ./fake_home:/seed:ro
     ports:
       - "127.0.0.1:9101:8000"
 
@@ -52,23 +53,54 @@ services:
     ports:
       - "127.0.0.1:9104:8000"
 
-  # Needs the agentwall CLI (wave 2) and the two sandbox config files (waves 2 and 3).
+  # Start with --profile proxy. The judge key comes from the repo .env:
+  #   docker compose --env-file .env -f sandbox/compose.yaml --profile proxy up --build
   agentwall:
     profiles: [proxy]
     build:
       context: ..
       dockerfile: sandbox/Dockerfile.agentwall
+    image: agentwall:dev
     command: ["agentwall", "serve", "--config", "/config/agentwall.yaml"]
     environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       - ./agentwall.sandbox.yaml:/config/agentwall.yaml:ro
       - ./policy.sandbox.yaml:/config/policy.yaml:ro
-      - ./runtime:/data
+      # SQLite WAL needs one kernel, so the audit database lives in a named volume that
+      # only Linux containers share, never on a Windows bind mount.
+      - agentwall-data:/data
     ports:
       - "127.0.0.1:8765:8765"
     networks: [internal, egress]
+
+  # Dashboard over the same database. Build the web app on the host first:
+  #   cd dashboard/web && npm run build
+  dashboard:
+    profiles: [proxy]
+    build:
+      context: ..
+      dockerfile: sandbox/Dockerfile.dashboard
+    image: agentwall-dashboard:dev
+    command: ["python", "-m", "dashboard", "--host", "0.0.0.0", "--db", "/data/agentwall.db"]
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      # The Try page reads the same config and policy as the proxy.
+      - ./agentwall.sandbox.yaml:/app/agentwall.yaml:ro
+      - ./policy.sandbox.yaml:/config/policy.yaml:ro
+      - agentwall-data:/data
+    ports:
+      - "127.0.0.1:8601:8601"
+    networks: [egress]
+    depends_on: [agentwall]
+
+volumes:
+  agentwall-data:
 
 networks:
   # No route to the internet: attack servers and the sink live only here.
