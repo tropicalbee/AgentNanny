@@ -17,6 +17,13 @@ dist/
 agentnanny.yaml
 policy.yaml
 
+# Private project notes and agent instructions
+/CLAUDE.md
+/AGENTS.md
+/PRODUCT.md
+/docs/
+/.impeccable/
+
 # Third-party datasets, downloaded by the user (licenses checked before anything is committed)
 third_party/
 

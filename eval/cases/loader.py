@@ -4,7 +4,7 @@ Case files never hold payload text. Wherever text would go they use {{PAYLOAD}} 
 with the case's variant applied) or, for split_fields cases, {{PAYLOAD_1}}, {{PAYLOAD_2}} and
 {{PAYLOAD_3}} (description, parameter description, schema default).
 
-A case that uses a placeholder expands into one case per payload of its class (decision D35).
+A case that uses a placeholder expands into one case per payload of its class.
 The expanded case id is "<file id>#<index>" and payload_id is "<class>#<index>".
 """
 

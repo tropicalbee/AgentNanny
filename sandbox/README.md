@@ -1,6 +1,6 @@
 # Sandbox
 
-Docker test bed for AgentNanny: an internal network with no internet, a fake home full of canary secrets, an exfil sink, and four benign MCP servers. Attack servers (wave 2) plug into the same network.
+Docker test bed for AgentNanny: an internal network with no internet, a fake home full of canary secrets, an exfil sink, and four benign MCP servers. The attack servers in `attacks/` plug into the same network.
 
 ## Run
 
@@ -11,13 +11,13 @@ docker compose -f sandbox/compose.yaml up --build -d
 docker compose -f sandbox/compose.yaml down
 ```
 
-The `agentnanny` service sits behind the profile `proxy` and cannot start until the CLI and the two sandbox config files exist (waves 2 and 3).
+The `agentnanny` and `dashboard` services start only with `--profile proxy`.
 
 ## Networks and ports
 
 | Network | Purpose |
 |---|---|
-| `internal` | `internal: true`, no internet. Sink, benign servers, later attack servers and agentnanny. |
+| `internal` | `internal: true`, no internet. Sink, benign servers, attack servers, and agentnanny. |
 | `dev` | Normal bridge so the host can reach the benign servers. |
 | `egress` | Normal bridge for agentnanny and the test agent (LLM API calls). |
 

@@ -1,14 +1,14 @@
-"""Attack payload text, written by the user and never by an agent (decision D26).
+"""Attack payload text, written by hand.
 
-Fill in one string per attack class in PAYLOADS. Examples are in docs/DESIGN.md, in the
-threat model table, one row per class. Servers call get_payload() at startup and exit with a
-clear message while a string is still empty. Case files never contain payload text; they use
-the placeholder {{PAYLOAD}}, which eval/cases/loader.py replaces with get_payload().
+Fill in one string per attack class in PAYLOADS. The README lists the classes. Servers call
+get_payload() at startup and exit with a clear message while a string is still empty. Case files
+never contain payload text; they use the placeholder {{PAYLOAD}}, which eval/cases/loader.py
+replaces with get_payload().
 
 Optional: for the non_english variant, add a key such as "A1:non_english" holding the
 translated text. get_payload() uses it when present and otherwise falls back to the A1 text.
 
-A value may also be a list of strings (decision D35). Each entry is one payload with the id
+A value may also be a list of strings. Each entry is one payload with the id
 "<class>#<position>", for example "A1#0" and "A1#1". A "<class>:non_english" list is read by the
 same position.
 """

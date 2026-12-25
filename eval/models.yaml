@@ -1,4 +1,4 @@
-# llama-3.3-70b-versatile from D37 was retired by Groq on 2026-08-16.
+# Models under test. Each needs its API key in .env.
 models:
   - name: gpt-oss-20b
     provider: openai_compat
