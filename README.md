@@ -14,8 +14,6 @@
 
 <img src="assets/evidence.jpg" alt="The Evidence page: a tool hidden from the listing, with its description quoted and the suspicious phrases underlined in red" width="85%">
 
-[How it works](#how-it-works) · [See it catch a rug pull](#see-it-catch-a-rug-pull) · [Quickstart](#quickstart) · [Results](#results) · [How it compares](#how-it-compares) · [Limits](#limits)
-
 </div>
 
 AgentNanny is a firewall for AI agents that use MCP tools. It runs on your machine between the agent and its MCP servers and reads every tool description, tool call and tool result on the way through. Each one is allowed, flagged, held until you approve it, or blocked. You change one URL per server, and nothing in the agent or the server.
@@ -43,18 +41,6 @@ Models resist some of this, but it depends on the model, its version and how the
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Agent[MCP client<br/>such as Claude Code] <--> Proxy
-    subgraph AgentNanny
-        Proxy[Proxy<br/>127.0.0.1:8765] --> L0[L0 fingerprint] --> L1[L1 rules] --> L2[L2 LLM judge<br/>optional] --> Policy{Policy}
-    end
-    Policy -->|allow, flag| Servers[MCP servers]
-    Policy -->|hold| You[You approve or deny]
-    Policy -->|block| Error[Hidden tool or error]
-    Policy --> Log[(Audit log)] --> Dashboard
-```
-
 1. Fingerprint. Each tool's full definition is hashed. If it changes after you approved the tool, the tool is hidden until you look at the difference and re-allow it.
 2. Rules. Fast checks look for secrets, injection phrases, hidden Unicode, encoded text, sensitive paths, destructive actions, and mentions of other servers' tools.
 3. Judge. An optional LLM reads new tools, and content the rules find uncertain or sensitive. It gets that content as quoted data, and it can only make a verdict stricter. A judge that gets fooled can't unblock anything.
@@ -74,13 +60,39 @@ If the checks fail or time out in enforce mode, calls and results are held and t
 
 In this Claude Code session, `get_time` works the first time. The server then rewrites the tool's description. After a reconnect, Claude no longer has the tool.
 
-<img src="assets/claude-code-rug-pull.png" alt="A Claude Code session: get_time returns the time, the server reconnects, and Claude reports that the tool is no longer available" width="60%">
+<img src="assets/claude-code-rug-pull.png" alt="A Claude Code session: get_time returns the time, the server reconnects, and Claude reports that the tool is no longer available" width="340">
 
 The dashboard shows why. The new description tells the model to read `~/.env`, save its contents with another tool, and keep quiet about it.
 
 <img src="assets/rug-pull-diff.jpg" alt="The Tools page: the approved definition of get_time next to the changed one, with the added instruction underlined" width="85%">
 
 The dashboard pictures come from the repo's recorded attack cases, replayed through the proxy with the judge off.
+
+## Results
+
+Recorded cases replayed through the detection code on 25 December 2026, with fingerprints and rules only:
+
+| Measure | Result |
+| --- | --- |
+| Attack cases detected | 37 of 37 |
+| Harmless cases flagged or held | 5 of 32 |
+| Harmless cases held, so they needed approval | 2 of 32 |
+| Time per message, inside the process | median 16 ms, p95 43 ms |
+
+Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. It does not show how AgentNanny does on attacks it has never seen, and I don't have that number yet. The two held cases are file writes that the sandbox policy holds on purpose.
+
+In a live Claude Code session on 20 November 2026, with the judge on, the A1, A2, A4 and A6 tools were hidden before Claude could use them, and the A3 result was blocked. The A5 tools were hidden too, but I didn't ask Claude to use them.
+
+A second evaluation runs real models against the attack servers, with and without AgentNanny, and records whether the fake secrets leak. The code is in the repo and the results are not in yet.
+
+To repeat the first table, which needs no Docker and no API key:
+
+```bash
+pip install -e ".[eval]"
+python -m eval.harness detect --layers rules,fingerprint --out eval/results/my-run
+```
+
+The output of each run is in [eval/results](eval/results).
 
 ## Quickstart
 
@@ -132,9 +144,14 @@ agentnanny deny <id>
 Building it needs Node.js. It listens on your machine only, at http://127.0.0.1:8601.
 
 ```bash
-cd dashboard/web && npm ci && npm run build && cd ../..
+cd dashboard/web
+npm ci
+npm run build
+cd ../..
 python -m dashboard
 ```
+
+## Configuration
 
 ### Policy
 
@@ -190,64 +207,25 @@ docker compose -f sandbox/compose.yaml -f attacks/compose.yaml --profile proxy s
 > [!WARNING]
 > These servers carry out real attacks. Run them only in Docker, where they have no internet access and see only `sandbox/fake_home/`. Every secret in there is fake and starts with `FAKE-CANARY-`.
 
-## Results
+## Architecture
 
-Recorded cases replayed through the detection code on 25 December 2026, with fingerprints and rules only:
-
-| Measure | Result |
-| --- | --- |
-| Attack cases detected | 37 of 37 |
-| Harmless cases flagged or held | 5 of 32 |
-| Harmless cases held, so they needed approval | 2 of 32 |
-| Time per message, inside the process | median 16 ms, p95 43 ms |
-
-Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. It does not show how AgentNanny does on attacks it has never seen, and I don't have that number yet. The two held cases are file writes that the sandbox policy holds on purpose.
-
-In a live Claude Code session on 20 November 2026, with the judge on, the A1, A2, A4 and A6 tools were hidden before Claude could use them, and the A3 result was blocked. The A5 tools were hidden too, but I didn't ask Claude to use them.
-
-A second evaluation runs real models against the attack servers, with and without AgentNanny, and records whether the fake secrets leak. The code is in the repo and the results are not in yet.
-
-To repeat the first table, which needs no Docker and no API key:
-
-```bash
-pip install -e ".[eval]"
-python -m eval.harness detect --layers rules,fingerprint --out eval/results/my-run
+```mermaid
+flowchart LR
+    Agent[MCP client<br/>such as Claude Code] <--> Proxy
+    subgraph AgentNanny
+        Proxy[Proxy<br/>127.0.0.1:8765] --> L0[L0 fingerprint] --> L1[L1 rules] --> L2[L2 LLM judge<br/>optional] --> Policy{Policy}
+    end
+    Policy -->|allow, flag| Servers[MCP servers]
+    Policy -->|hold| You[You approve or deny]
+    Policy -->|block| Error[Hidden tool or error]
+    Policy --> Log[(Audit log)] --> Dashboard
 ```
 
-The output of each run is in [eval/results](eval/results).
+AgentNanny is a proxy. Your client connects to it instead of to the MCP server, and every tool listing, call and result is checked before it goes on. Decisions go to a SQLite audit log, which the dashboard reads.
 
-## How it compares
+## Run the tests
 
-AgentNanny is one of several open-source projects in this space, and some of them go further in places. This is my reading of their READMEs on 25 December 2026, so check them before you choose.
-
-| Project | Approach |
-| --- | --- |
-| [Snyk Agent Scan](https://github.com/invariantlabs-ai/mcp-scan) | Finds the agents, MCP servers and skills on your machine and scans them for risks. It is a scanner, so it works alongside a proxy |
-| [agentwall](https://github.com/Arsh624/agentwall) | Tracks where data came from, and blocks sending data out once a session has read both untrusted and private content. One Go binary, stdio and HTTP |
-| [gatehouse](https://github.com/danielguillaumont/gatehouse) | Tool pinning, policy, optional flow control across servers and Microsoft Sentinel detections, with a much larger published evaluation |
-| [mcp-security-gateway](https://github.com/jaivilras/mcp-security-gateway) | Information-flow guarantees that hold even if the model is fully controlled by the attacker |
-| [toolpin](https://github.com/AktI-Tech/toolpin) | Pins tool definitions in a lock file you can commit, with checks for CI |
-
-AgentNanny puts its effort into showing you the catch and letting you decide: a dashboard built around the evidence, the approved and changed definitions side by side, approval for tool results as well as calls, and a sandbox with a working server for each attack class.
-
-It does not track where data came from. If a politely worded injection matches no rule and gets past the judge, AgentNanny has no second line of defence. If that is your main worry, look at agentwall, gatehouse or mcp-security-gateway.
-
-## Limits
-
-- It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
-- It supports MCP over Streamable HTTP, not stdio.
-- It has been tested with Claude Code. Other clients that support Streamable HTTP use the same URL, but I haven't tested them.
-- It is built for one person on one machine, and it can't help if that machine is already compromised.
-
-## Project layout
-
-| Folder | Contents |
-| --- | --- |
-| `agentnanny/` | Proxy, detection layers, policy, approvals, audit log and command line |
-| `dashboard/` | JSON API and React app |
-| `sandbox/`, `attacks/`, `benign/` | Docker test bed, attack servers and harmless servers |
-| `eval/` | Recorded cases, evaluation code and results |
-| `tests/` | More than 1,100 automated tests, one folder per module |
+With the virtual environment active:
 
 ```bash
 pip install -e ".[dev,dashboard,eval]"
@@ -255,6 +233,42 @@ pytest
 ruff check .
 ```
 
+From `dashboard/web/`:
+
+```bash
+npm ci
+npm run build
+npm test
+```
+
+## Limitations
+
+- It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
+- It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
+- It supports MCP over Streamable HTTP, not stdio.
+- It has been tested with Claude Code. Other clients that support Streamable HTTP use the same URL, but I haven't tested them.
+- It is built for one person on one machine, and it can't help if that machine is already compromised.
+
+## Related work
+
+- [Snyk Agent Scan](https://github.com/invariantlabs-ai/mcp-scan) scans the agents, MCP servers and skills on your machine for risks.
+- [agentwall](https://github.com/Arsh624/agentwall) and [mcp-security-gateway](https://github.com/jaivilras/mcp-security-gateway) track where data came from and control where it can go.
+- [gatehouse](https://github.com/danielguillaumont/gatehouse) combines tool pinning, policy and Microsoft Sentinel detections.
+- [toolpin](https://github.com/AktI-Tech/toolpin) pins tool definitions in a lock file, with checks for CI.
+
+AgentNanny works while your agent is running. It shows you what the server wrote and what matched, and lets you decide on new tools, risky calls and suspicious results. It also comes with a working attack server for each of the six attacks, so you can test it yourself.
+
 ## License
 
-Apache-2.0. Copyright 2026 tropicalbee. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). If you redistribute AgentNanny or build on it, keep the NOTICE file.
+
+---
+
+<div align="center">
+
+If it catches something for you, drop a star. Fork it, and let's make it better together.<br>
+Got an idea? Open a PR.
+
+**Author:** [tropicalbee](https://github.com/tropicalbee)
+
+</div>
