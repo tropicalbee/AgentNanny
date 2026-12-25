@@ -1,0 +1,15 @@
+#!/bin/sh
+# Refuses a commit that contains a key. Turn on once per clone: git config core.hooksPath .githooks
+gitleaks=.venv/Scripts/gitleaks.exe
+if [ ! -f "$gitleaks" ]; then
+    echo "commit stopped: gitleaks is missing from .venv/Scripts" >&2
+    exit 1
+fi
+set --
+if [ -f docs/gitleaks.toml ]; then
+    set -- --config docs/gitleaks.toml
+fi
+if ! "$gitleaks" git --pre-commit --staged --no-banner --redact --verbose "$@"; then
+    echo "commit stopped: remove the key from the file, stage it again, and commit; replace the key at the provider if it was ever pushed." >&2
+    exit 1
+fi
