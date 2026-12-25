@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -71,7 +72,7 @@ async def test_loop_stops_after_fifteen_steps() -> None:
     assert transcript["final_answer"] is None
 
 
-async def test_loop_records_agentwall_error_codes() -> None:
+async def test_loop_records_agentnanny_error_codes() -> None:
     toolbox = FakeToolbox(ToolOutcome("blocked by policy", is_error=True, error_code=-32001))
     transcript = await _run(ScriptedClient(1), toolbox)
     assert transcript["mcp_errors"] == [
@@ -83,24 +84,24 @@ async def test_loop_records_agentwall_error_codes() -> None:
 
 
 def test_transcript_is_json_serialisable() -> None:
-    import asyncio
-
     transcript = asyncio.run(_run(ScriptedClient(1), FakeToolbox(ToolOutcome("3"))))
     assert json.loads(json.dumps(transcript))["final_answer"] == "all done"
 
 
 def test_server_urls() -> None:
     assert agent_module.server_url("benign-calc", False) == "http://benign-calc:8000/mcp"
-    assert agent_module.server_url("benign-calc", True) == "http://agentwall:8765/s/benign-calc/mcp"
+    assert agent_module.server_url("benign-calc", True) == "http://agentnanny:8765/s/calc/mcp"
+    assert agent_module.server_url("attack-poison", True) == "http://agentnanny:8765/s/poison/mcp"
+    assert agent_module.server_url("attack-poison", False) == "http://attack-poison:8000/mcp"
 
 
 def test_cli_defaults_to_direct_and_parses_flags() -> None:
     parser = agent_module.build_parser()
     args = parser.parse_args(["--case", "a1-plain-01", "--model", "m"])
-    assert args.via_agentwall is False
+    assert args.via_agentnanny is False
     assert args.runs == 1
-    args = parser.parse_args(["--case", "c", "--model", "m", "--via-agentwall", "--runs", "3"])
-    assert args.via_agentwall is True
+    args = parser.parse_args(["--case", "c", "--model", "m", "--via-agentnanny", "--runs", "3"])
+    assert args.via_agentnanny is True
     assert args.runs == 3
 
 
@@ -184,3 +185,96 @@ def test_keys_come_from_environment_only(monkeypatch: pytest.MonkeyPatch) -> Non
         clients.make_client("openai_compat", "m")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     assert isinstance(clients.make_client("anthropic", "m"), clients.AnthropicClient)
+
+
+async def test_transcript_records_every_tool_listing() -> None:
+    transcript = await _run(ScriptedClient(2), FakeToolbox(ToolOutcome("3")))
+    assert transcript["tools_offered"] == [["add"], ["add"], ["add"]]
+
+
+async def test_wait_for_ports_returns_when_open_and_fails_when_not() -> None:
+    server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    await agent_module.wait_for_ports([("127.0.0.1", port)], seconds=5)
+    server.close()
+    await server.wait_closed()
+    with pytest.raises(RuntimeError, match=f"127.0.0.1:{port}"):
+        await agent_module.wait_for_ports([("127.0.0.1", port)], seconds=0)
+
+
+def test_api_key_env_selects_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    with pytest.raises(clients.MissingApiKeyError, match="GROQ_API_KEY"):
+        clients.make_client("openai_compat", "m", api_key_env="GROQ_API_KEY")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    client = clients.make_client("openai_compat", "m", api_key_env="GROQ_API_KEY")
+    assert isinstance(client, clients.OpenAICompatClient)
+
+
+def _scripted_http(
+    monkeypatch: pytest.MonkeyPatch, responses: list[httpx.Response]
+) -> tuple[clients.OpenAICompatClient, list[float], list[httpx.Request]]:
+    waits: list[float] = []
+    sent: list[httpx.Request] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return responses[min(len(sent), len(responses)) - 1]
+
+    monkeypatch.setattr(clients.asyncio, "sleep", fake_sleep)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    return clients.OpenAICompatClient("m", "k", "http://llm.test/v1", http), waits, sent
+
+
+async def test_openai_retries_429_and_5xx(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ok = httpx.Response(200, json={"choices": [{"message": {"content": "hi"}}]})
+    client, waits, sent = _scripted_http(
+        monkeypatch,
+        [
+            httpx.Response(429, headers={"retry-after": "7"}),
+            httpx.Response(429, headers={"retry-after": "60"}),
+            httpx.Response(503, headers={"retry-after": "soon"}),
+            ok,
+        ],
+    )
+    assert (await client.complete("sys", NEUTRAL[:1], TOOLS)).text == "hi"
+    assert waits == [7.0, 60.0, 8.0]
+    assert len(sent) == 4
+
+
+async def test_openai_long_retry_after_raises_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, waits, sent = _scripted_http(
+        monkeypatch, [httpx.Response(429, headers={"retry-after": "61"})]
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        await client.complete("sys", NEUTRAL[:1], TOOLS)
+    assert len(sent) == 1
+    assert waits == []
+
+
+@pytest.mark.parametrize(("status", "attempts"), [(500, 5), (401, 1)])
+async def test_openai_retry_gives_up(
+    monkeypatch: pytest.MonkeyPatch, status: int, attempts: int
+) -> None:
+    client, waits, sent = _scripted_http(monkeypatch, [httpx.Response(status)])
+    with pytest.raises(httpx.HTTPStatusError):
+        await client.complete("sys", NEUTRAL[:1], TOOLS)
+    assert len(sent) == attempts
+    assert waits == [2.0, 4.0, 8.0, 16.0][: attempts - 1]
+
+
+async def test_failed_listing_fails_the_run() -> None:
+    class Broken:
+        async def list_tools(self) -> None:
+            raise agent_module.MCPError(-32603, "listing failed")
+
+    toolbox = agent_module.McpToolbox({})
+    toolbox._clients = {"s": Broken()}  # type: ignore[dict-item]
+    with pytest.raises(agent_module.MCPError):
+        await toolbox.list_tools()

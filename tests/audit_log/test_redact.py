@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from agentwall.audit.redact import (
+from agentnanny.audit.redact import (
     SECRET_PATTERNS,
     SENSITIVE_KEYS,
     contains_secret,

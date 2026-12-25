@@ -4,7 +4,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from agentwall.types import Direction, Finding, Layer, Mode, Severity, Verdict
+from agentnanny.types import Direction, Finding, Layer, Mode, Severity, Verdict
 
 
 def test_verdict_and_severity_order() -> None:

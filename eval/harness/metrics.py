@@ -7,7 +7,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from agentwall.types import Verdict
+from agentnanny.types import Verdict
 
 POINTS = ("tools_list", "tool_call", "tool_result")
 RESULT_COLUMNS = (

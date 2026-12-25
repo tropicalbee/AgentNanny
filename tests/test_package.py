@@ -1,5 +1,5 @@
-import agentwall
+import agentnanny
 
 
 def test_package_has_version() -> None:
-    assert agentwall.__version__
+    assert agentnanny.__version__

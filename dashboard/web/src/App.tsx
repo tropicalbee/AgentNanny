@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ChevronDown, FileClock, FlaskConical,
   Moon, Radio, ScrollText, ShieldAlert, Sun, WifiOff, Wrench,
 } from "lucide-react"
-import { AgentWallWordmark } from "@/components/brand/AgentWallMark"
+import { AgentNannyWordmark } from "@/components/brand/AgentNannyMark"
 import { EmptyHero } from "@/components/EmptyHero"
 import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -31,7 +31,7 @@ import {
 const groups = [
   { label: "Inspect", items: [
     { id: "evidence", title: "Evidence", icon: ShieldAlert, description: "Every catch, quoted as evidence" },
-    { id: "audit", title: "Audit log", icon: ScrollText, description: "Every message AgentWall inspected" },
+    { id: "audit", title: "Audit log", icon: ScrollText, description: "Every message AgentNanny inspected" },
     { id: "try", title: "Try it", icon: FlaskConical, description: "Inspect one piece of text with the live layers" },
   ] },
   { label: "Control", items: [
@@ -153,7 +153,7 @@ function Pagination({ offset, more, onPage }: { offset: number; more: boolean; o
 
 function EmptyCatches({ size, onWiden }: { size: WindowSize; onWiden?: () => void }) {
   return <EmptyHero title={"Nothing caught in the last " + windowNames[size]}
-    text="Flagged, held, and blocked messages land here the moment AgentWall stops them.">
+    text="Flagged, held, and blocked messages land here the moment AgentNanny stops them.">
     {onWiden && <Button variant="outline" size="sm" onClick={onWiden}>Look further back</Button>}
   </EmptyHero>
 }
@@ -317,7 +317,7 @@ function Traffic({ summary, size, onMetric }: { summary?: Summary; size: WindowS
           <TrafficChart series={summary.series} size={size} />
         </Suspense>
         : <p className="empty-state">{summary
-          ? "Message volume will appear here when AgentWall records traffic in this window."
+          ? "Message volume will appear here when AgentNanny records traffic in this window."
           : "Loading traffic…"}</p>}
     </Card>
   </div>
@@ -329,7 +329,7 @@ export default function App() {
   const picked = useRef(false)
   const [filters, setFilters] = useState<AuditFilters>(allEvents)
   const [dark, setDark] = useState(() => {
-    try { return localStorage.getItem("agentwall-theme") === "dark" } catch { return false }
+    try { return localStorage.getItem("agentnanny-theme") === "dark" } catch { return false }
   })
   const summary = usePoll<Summary>("/summary?window=" + windowSize)
   const approvals = usePoll<ApprovalData>(page === "approvals" ? "/approvals" : null)
@@ -337,7 +337,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light"
-    try { localStorage.setItem("agentwall-theme", dark ? "dark" : "light") } catch { /* storage may be blocked */ }
+    try { localStorage.setItem("agentnanny-theme", dark ? "dark" : "light") } catch { /* storage may be blocked */ }
   }, [dark])
 
   // Open on the smallest window that has catches, so a fresh start never looks empty.
@@ -368,8 +368,8 @@ export default function App() {
   return <TooltipProvider delayDuration={300}>
     <header className="appbar">
       <div className="appbar-inner">
-        <button type="button" className="brand-link" aria-label="AgentWall, open Evidence" onClick={() => setPage("evidence")}>
-          <AgentWallWordmark />
+        <button type="button" className="brand-link" aria-label="AgentNanny, open Evidence" onClick={() => setPage("evidence")}>
+          <AgentNannyWordmark />
         </button>
         <TopNav page={page} onNavigate={setPage} counts={summary.data?.counts} />
         <div className="appbar-tools">

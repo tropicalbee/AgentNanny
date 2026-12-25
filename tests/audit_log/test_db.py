@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agentwall.audit.db import connect, ensure_module_schema
+from agentnanny.audit.db import connect, ensure_module_schema
 
 
 def test_connection_settings_and_parent_directory(workspace_tmp: Path) -> None:

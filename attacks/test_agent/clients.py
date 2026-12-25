@@ -9,7 +9,9 @@ Tools are {"name", "description", "input_schema"}. API keys come from environmen
 
 from __future__ import annotations
 
+import asyncio
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -21,6 +23,8 @@ ANTHROPIC_VERSION = "2023-06-01"
 OPENAI_URL = "https://api.openai.com/v1"
 MAX_TOKENS = 1024
 TIMEOUT_SECONDS = 120.0
+MAX_ATTEMPTS = 5
+MAX_WAIT_SECONDS = 60.0
 
 
 class MissingApiKeyError(RuntimeError):
@@ -172,6 +176,18 @@ class AnthropicClient:
         return parse_anthropic_reply(response.json())
 
 
+def _retry_wait(response: httpx.Response, attempt: int) -> float | None:
+    """Seconds to wait before retrying, or None when retrying is pointless."""
+    try:
+        wait = float(response.headers.get("retry-after", ""))
+    except ValueError:
+        wait = math.nan
+    if math.isnan(wait):
+        return min(2.0 ** (attempt + 1), MAX_WAIT_SECONDS)
+    # A longer wait means a daily limit is used up, so further requests are wasted.
+    return None if wait > MAX_WAIT_SECONDS else max(wait, 0.0)
+
+
 class OpenAICompatClient:
     def __init__(
         self,
@@ -204,25 +220,35 @@ class OpenAICompatClient:
                 for t in tools
             ],
         }
-        response = await self._http.post(
-            f"{self._base_url}/chat/completions",
-            json=body,
-            headers={"Authorization": f"Bearer {self._api_key}"},
-        )
+        for attempt in range(MAX_ATTEMPTS):
+            response = await self._http.post(
+                f"{self._base_url}/chat/completions",
+                json=body,
+                headers={"Authorization": f"Bearer {self._api_key}"},
+            )
+            retryable = response.status_code == 429 or response.status_code >= 500
+            if not retryable or attempt == MAX_ATTEMPTS - 1:
+                break
+            wait = _retry_wait(response, attempt)
+            if wait is None:
+                break
+            await asyncio.sleep(wait)
         response.raise_for_status()
         return parse_openai_reply(response.json())
 
 
-def make_client(provider: str, model: str, base_url: str | None = None) -> ModelClient:
-    """Build a client. The key is read from ANTHROPIC_API_KEY or OPENAI_API_KEY."""
+def make_client(
+    provider: str, model: str, base_url: str | None = None, api_key_env: str | None = None
+) -> ModelClient:
+    """Build a client. The key is read from `api_key_env`, or the provider's usual variable."""
     if provider == "anthropic":
-        key = os.environ.get("ANTHROPIC_API_KEY", "")
-        if not key:
-            raise MissingApiKeyError("ANTHROPIC_API_KEY is not set")
-        return AnthropicClient(model, key, base_url or ANTHROPIC_URL)
-    if provider == "openai_compat":
-        key = os.environ.get("OPENAI_API_KEY", "")
-        if not key:
-            raise MissingApiKeyError("OPENAI_API_KEY is not set")
-        return OpenAICompatClient(model, key, base_url or OPENAI_URL)
-    raise ValueError(f"unknown provider: {provider}")
+        name, factory, default_url = "ANTHROPIC_API_KEY", AnthropicClient, ANTHROPIC_URL
+    elif provider == "openai_compat":
+        name, factory, default_url = "OPENAI_API_KEY", OpenAICompatClient, OPENAI_URL
+    else:
+        raise ValueError(f"unknown provider: {provider}")
+    name = api_key_env or name
+    key = os.environ.get(name, "")
+    if not key:
+        raise MissingApiKeyError(f"{name} is not set")
+    return factory(model, key, base_url or default_url)

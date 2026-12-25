@@ -4,16 +4,16 @@ from typing import Any
 
 import pytest
 
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.rules import (
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.rules import (
     RulesLayer,
     extract_call_arguments,
     extract_call_result,
     extract_tool_definition,
     is_sensitive,
 )
-from agentwall.policy import Policy, ServerPolicy
-from agentwall.types import Layer, Severity, Verdict
+from agentnanny.policy import Policy, ServerPolicy
+from agentnanny.types import Layer, Severity, Verdict
 
 CANARY = "FAKE-CANARY-sshkey-9d1e63ab"
 
@@ -250,7 +250,7 @@ async def test_after_tools_list_noop() -> None:
 
 
 async def test_prior_findings_are_kept() -> None:
-    from agentwall.types import Finding
+    from agentnanny.types import Finding
 
     earlier = Finding(Layer.FINGERPRINT, "FP-CHANGED", "rug_pull", Severity.HIGH)
     prior = Decision(Verdict.HOLD, Layer.FINGERPRINT, findings=(earlier,), reason="changed")

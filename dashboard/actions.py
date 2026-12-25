@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from agentwall.detect.fingerprint import FingerprintStore
+from agentnanny.detect.fingerprint import FingerprintStore
 
 
 def reallow_tool(db_path: str | Path, server: str, tool: str, tool_hash: str) -> bool:
@@ -15,6 +15,6 @@ def reallow_tool(db_path: str | Path, server: str, tool: str, tool_hash: str) ->
 
 def decide_approval(db_path: str | Path, approval_id: str, approve: bool) -> bool:
     """Approve or deny a pending approval. False when it was already decided or has expired."""
-    from agentwall.approval.queue import ApprovalQueue
+    from agentnanny.approval.queue import ApprovalQueue
 
     return asyncio.run(ApprovalQueue(db_path).decide(approval_id, approve, by="dashboard"))

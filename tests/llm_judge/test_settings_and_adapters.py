@@ -5,7 +5,7 @@ import pytest
 import respx
 from pydantic import ValidationError
 
-from agentwall.detect.judge import (
+from agentnanny.detect.judge import (
     AnthropicJudgeClient,
     JudgeConfigError,
     JudgeUnavailable,

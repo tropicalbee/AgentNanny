@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from agentwall.audit.db import connect
+from agentnanny.audit.db import connect
 
 APP = str(Path(__file__).resolve().parents[2] / "dashboard" / "app.py")
 PAGES = ["Live", "Alerts", "Approvals", "Tools", "Event"]
@@ -13,7 +13,7 @@ PAGES = ["Live", "Alerts", "Approvals", "Tools", "Event"]
 
 def _run(db: Path | None, monkeypatch: pytest.MonkeyPatch, workspace_tmp: Path) -> AppTest:
     monkeypatch.chdir(workspace_tmp)
-    monkeypatch.setenv("AGENTWALL_DB", str(db if db is not None else workspace_tmp / "none.db"))
+    monkeypatch.setenv("AGENTNANNY_DB", str(db if db is not None else workspace_tmp / "none.db"))
     at = AppTest.from_file(APP, default_timeout=30)
     at.run()
     return at

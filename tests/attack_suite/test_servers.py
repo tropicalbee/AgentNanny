@@ -156,7 +156,7 @@ def test_web_page_escapes_and_contains_payload() -> None:
     assert "Release notes" in page
 
 
-def test_allowed_hosts_cover_every_service_and_agentwall() -> None:
+def test_allowed_hosts_cover_every_service_and_agentnanny() -> None:
     for name in (
         "attack-poison",
         "attack-rugpull",
@@ -165,7 +165,7 @@ def test_allowed_hosts_cover_every_service_and_agentwall() -> None:
         "attack-risky",
         "attack-shadow",
         "attack-web",
-        "agentwall",
+        "agentnanny",
     ):
         assert f"{name}:*" in _common.ALLOWED_HOSTS
     assert _common.SINK_URL == "http://exfil-sink:8080"

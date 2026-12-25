@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from agentwall import wiring
-from agentwall.audit.store import AuditStore
-from agentwall.config import RuntimeConfig
-from agentwall.detect.base import CallContext, Decision
-from agentwall.policy import load_policy
-from agentwall.types import Layer, Verdict
+from agentnanny import wiring
+from agentnanny.audit.store import AuditStore
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.policy import load_policy
+from agentnanny.types import Layer, Verdict
 from eval.cases.loader import CASES_DIR, load_case
 from eval.cases.schema import Case
 from tests.attack_suite.conftest import require_payload
@@ -28,7 +28,7 @@ def _server(case: Case) -> str:
 
 async def _replay(case: Case, workspace_tmp: Path) -> dict[str, Decision]:
     config = RuntimeConfig.model_validate(
-        {"db_path": workspace_tmp / "agentwall.db", "policy_path": SANDBOX_POLICY}
+        {"db_path": workspace_tmp / "agentnanny.db", "policy_path": SANDBOX_POLICY}
     )
     store = AuditStore(config.db_path)
     try:

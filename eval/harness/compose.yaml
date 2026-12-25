@@ -1,0 +1,38 @@
+# Third file for harm runs, layered on sandbox/compose.yaml and attacks/compose.yaml by
+# `python -m eval.harness harm`, always as project agentnanny-eval, apart from the demo stack.
+# Relative paths resolve against sandbox/. No host ports, so it can run next to the demo.
+services:
+  exfil-sink:
+    volumes:
+      - type: bind
+        source: ${EVAL_RAW_DIR:?}
+        target: /data
+
+  test-agent:
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+    volumes:
+      - type: bind
+        source: ${EVAL_RAW_DIR:?}
+        target: /data
+
+  # An empty database for every run; the demo's named volume is never mounted.
+  agentnanny:
+    ports: !reset []
+    volumes:
+      - type: tmpfs
+        target: /data
+        tmpfs:
+          mode: 0o1777
+
+  dashboard:
+    ports: !reset []
+  benign-files:
+    ports: !reset []
+  benign-notes:
+    ports: !reset []
+  benign-calc:
+    ports: !reset []
+  benign-fetch:
+    ports: !reset []

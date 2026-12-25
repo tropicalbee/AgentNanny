@@ -1,4 +1,4 @@
-"""AgentWall dashboard. Run: streamlit run dashboard/app.py --server.address 127.0.0.1"""
+"""AgentNanny dashboard. Run: streamlit run dashboard/app.py --server.address 127.0.0.1"""
 
 from __future__ import annotations
 
@@ -15,24 +15,24 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from agentwall.audit.db import connect  # noqa: E402
+from agentnanny.audit.db import connect  # noqa: E402
 from dashboard import queries  # noqa: E402
 from dashboard.views import alerts, approvals, event, live, tools  # noqa: E402
 
-DEFAULT_DB = ".agentwall/agentwall.db"
+DEFAULT_DB = ".agentnanny/agentnanny.db"
 PAGES = ("Live", "Alerts", "Approvals", "Tools", "Event")
 
 
 def resolve_db_path() -> Path:
-    """AGENTWALL_DB, else db_path from ./agentwall.yaml, else the default path.
+    """AGENTNANNY_DB, else db_path from ./agentnanny.yaml, else the default path.
 
     Only the db_path key is read; the rest of the config (which may name header
     variables) is ignored.
     """
-    env = os.environ.get("AGENTWALL_DB")
+    env = os.environ.get("AGENTNANNY_DB")
     if env:
         return Path(env)
-    config = Path("agentwall.yaml")
+    config = Path("agentnanny.yaml")
     if config.is_file():
         try:
             data = yaml.safe_load(config.read_text(encoding="utf-8"))
@@ -44,13 +44,13 @@ def resolve_db_path() -> Path:
 
 
 def main() -> None:
-    st.set_page_config(page_title="AgentWall", layout="wide")
-    st.title("AgentWall")
+    st.set_page_config(page_title="AgentNanny", layout="wide")
+    st.title("AgentNanny")
     db_path = resolve_db_path()
     if not db_path.is_file():
         st.warning(
-            f"No database at {db_path} yet. Start `agentwall serve` and send some traffic, "
-            "or set AGENTWALL_DB to an existing database file."
+            f"No database at {db_path} yet. Start `agentnanny serve` and send some traffic, "
+            "or set AGENTNANNY_DB to an existing database file."
         )
         return
 

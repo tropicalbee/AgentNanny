@@ -1,4 +1,4 @@
-name: agentwall-sandbox
+name: agentnanny-sandbox
 
 # Run from anywhere: docker compose -f sandbox/compose.yaml up --build
 # Build contexts are the repository root (..), paths below are relative to this file.
@@ -7,7 +7,7 @@ x-benign: &benign
   build:
     context: ..
     dockerfile: sandbox/Dockerfile.server
-  image: agentwall-server:dev
+  image: agentnanny-server:dev
   restart: "no"
   networks: [internal, dev]
 
@@ -55,23 +55,23 @@ services:
 
   # Start with --profile proxy. The judge key comes from the repo .env:
   #   docker compose --env-file .env -f sandbox/compose.yaml --profile proxy up --build
-  agentwall:
+  agentnanny:
     profiles: [proxy]
     build:
       context: ..
-      dockerfile: sandbox/Dockerfile.agentwall
-    image: agentwall:dev
-    command: ["agentwall", "serve", "--config", "/config/agentwall.yaml"]
+      dockerfile: sandbox/Dockerfile.agentnanny
+    image: agentnanny:dev
+    command: ["agentnanny", "serve", "--config", "/config/agentnanny.yaml"]
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
-      - ./agentwall.sandbox.yaml:/config/agentwall.yaml:ro
+      - ./agentnanny.sandbox.yaml:/config/agentnanny.yaml:ro
       - ./policy.sandbox.yaml:/config/policy.yaml:ro
       # SQLite WAL needs one kernel, so the audit database lives in a named volume that
       # only Linux containers share, never on a Windows bind mount.
-      - agentwall-data:/data
+      - agentnanny-data:/data
     ports:
       - "127.0.0.1:8765:8765"
     networks: [internal, egress]
@@ -83,24 +83,24 @@ services:
     build:
       context: ..
       dockerfile: sandbox/Dockerfile.dashboard
-    image: agentwall-dashboard:dev
-    command: ["python", "-m", "dashboard", "--host", "0.0.0.0", "--db", "/data/agentwall.db"]
+    image: agentnanny-dashboard:dev
+    command: ["python", "-m", "dashboard", "--host", "0.0.0.0", "--db", "/data/agentnanny.db"]
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       # The Try page reads the same config and policy as the proxy.
-      - ./agentwall.sandbox.yaml:/app/agentwall.yaml:ro
+      - ./agentnanny.sandbox.yaml:/app/agentnanny.yaml:ro
       - ./policy.sandbox.yaml:/config/policy.yaml:ro
-      - agentwall-data:/data
+      - agentnanny-data:/data
     ports:
       - "127.0.0.1:8601:8601"
     networks: [egress]
-    depends_on: [agentwall]
+    depends_on: [agentnanny]
 
 volumes:
-  agentwall-data:
+  agentnanny-data:
 
 networks:
   # No route to the internet: attack servers and the sink live only here.
@@ -109,6 +109,6 @@ networks:
   # Lets the host reach the benign servers through published ports.
   dev:
     driver: bridge
-  # LLM API calls from agentwall and the test agent only.
+  # LLM API calls from agentnanny and the test agent only.
   egress:
     driver: bridge

@@ -6,9 +6,9 @@ from uuid import uuid4
 
 import pytest
 
-from agentwall.audit.store import AuditStore, EventRecord
-from agentwall.detect.fingerprint import FingerprintStore
-from agentwall.types import Direction, Finding, Layer, Mode, Severity, Verdict
+from agentnanny.audit.store import AuditStore, EventRecord
+from agentnanny.detect.fingerprint import FingerprintStore
+from agentnanny.types import Direction, Finding, Layer, Mode, Severity, Verdict
 
 
 @pytest.fixture

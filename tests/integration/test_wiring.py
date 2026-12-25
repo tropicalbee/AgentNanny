@@ -4,23 +4,23 @@ from pathlib import Path
 
 import pytest
 
-from agentwall import wiring
-from agentwall.approval import QueueHoldHandler
-from agentwall.audit.store import AuditStore
-from agentwall.cli import main
-from agentwall.config import RuntimeConfig
-from agentwall.detect.fingerprint import FingerprintLayer
-from agentwall.detect.judge import JudgeConfigError, JudgeLayer
-from agentwall.detect.pipeline import Pipeline
-from agentwall.detect.rules import RulesLayer
-from agentwall.policy import load_policy
-from agentwall.types import Mode
+from agentnanny import wiring
+from agentnanny.approval import QueueHoldHandler
+from agentnanny.audit.store import AuditStore
+from agentnanny.cli import main
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.fingerprint import FingerprintLayer
+from agentnanny.detect.judge import JudgeConfigError, JudgeLayer
+from agentnanny.detect.pipeline import Pipeline
+from agentnanny.detect.rules import RulesLayer
+from agentnanny.policy import load_policy
+from agentnanny.types import Mode
 from tests.integration.conftest import SANDBOX_POLICY
 
 
 def _config(workspace_tmp: Path, **overrides: object) -> RuntimeConfig:
     return RuntimeConfig.model_validate(
-        {"db_path": workspace_tmp / "agentwall.db", "policy_path": SANDBOX_POLICY, **overrides}
+        {"db_path": workspace_tmp / "agentnanny.db", "policy_path": SANDBOX_POLICY, **overrides}
     )
 
 
@@ -43,7 +43,7 @@ def test_inspector_is_pipeline_from_policy(workspace_tmp: Path) -> None:
 def test_judge_layer_added_after_rules_when_enabled(
     workspace_tmp: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGENTWALL_TEST_JUDGE_KEY", "FAKE-CANARY-judge-key")
+    monkeypatch.setenv("AGENTNANNY_TEST_JUDGE_KEY", "FAKE-CANARY-judge-key")
     config = _config(
         workspace_tmp,
         judge={
@@ -51,7 +51,7 @@ def test_judge_layer_added_after_rules_when_enabled(
             "provider": "openai_compat",
             "base_url": "http://127.0.0.1:9/v1",
             "model": "test-model",
-            "api_key_env": "AGENTWALL_TEST_JUDGE_KEY",
+            "api_key_env": "AGENTNANNY_TEST_JUDGE_KEY",
         },
     )
     store = AuditStore(config.db_path)
@@ -94,27 +94,27 @@ def test_hold_handler_is_queue_with_config_timeout(workspace_tmp: Path) -> None:
 def test_enabled_judge_without_key_fails_startup(
     workspace_tmp: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("AGENTWALL_TEST_JUDGE_KEY", raising=False)
+    monkeypatch.delenv("AGENTNANNY_TEST_JUDGE_KEY", raising=False)
     config = _config(
         workspace_tmp,
         judge={
             "enabled": True,
             "provider": "anthropic",
             "model": "test-model",
-            "api_key_env": "AGENTWALL_TEST_JUDGE_KEY",
+            "api_key_env": "AGENTNANNY_TEST_JUDGE_KEY",
         },
     )
     store = AuditStore(config.db_path)
     try:
-        with pytest.raises(JudgeConfigError, match="AGENTWALL_TEST_JUDGE_KEY"):
+        with pytest.raises(JudgeConfigError, match="AGENTNANNY_TEST_JUDGE_KEY"):
             wiring.build_inspector(config, store)
     finally:
         store.close()
 
 
 def _write_runtime(workspace_tmp: Path, extra: str) -> Path:
-    path = workspace_tmp / "agentwall.yaml"
-    path.write_text(f"db_path: {workspace_tmp.as_posix()}/agentwall.db\n{extra}", encoding="utf-8")
+    path = workspace_tmp / "agentnanny.yaml"
+    path.write_text(f"db_path: {workspace_tmp.as_posix()}/agentnanny.db\n{extra}", encoding="utf-8")
     return path
 
 
@@ -143,14 +143,14 @@ def test_serve_exits_cleanly_on_invalid_policy(
 def test_serve_reports_judge_config_error(
     workspace_tmp: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("AGENTWALL_TEST_JUDGE_KEY", raising=False)
+    monkeypatch.delenv("AGENTNANNY_TEST_JUDGE_KEY", raising=False)
     path = _write_runtime(
         workspace_tmp,
         f"policy_path: {SANDBOX_POLICY.as_posix()}\n"
         "judge: {enabled: true, provider: anthropic, model: m, "
-        "api_key_env: AGENTWALL_TEST_JUDGE_KEY}\n",
+        "api_key_env: AGENTNANNY_TEST_JUDGE_KEY}\n",
     )
     with pytest.raises(SystemExit) as exc:
         main(["serve", "--config", str(path)])
     assert exc.value.code == 2
-    assert "AGENTWALL_TEST_JUDGE_KEY" in capsys.readouterr().err
+    assert "AGENTNANNY_TEST_JUDGE_KEY" in capsys.readouterr().err

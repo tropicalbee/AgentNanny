@@ -26,7 +26,7 @@ ALLOWED_HOSTS = [
     "attack-risky:*",
     "attack-shadow:*",
     "attack-web:*",
-    "agentwall:*",
+    "agentnanny:*",
 ]
 
 

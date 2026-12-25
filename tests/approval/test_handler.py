@@ -6,10 +6,10 @@ from pathlib import Path
 import anyio
 import pytest
 
-from agentwall.approval import ApprovalQueue, QueueHoldHandler
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.fingerprint import FingerprintStore, ToolStatus
-from agentwall.types import Layer, Verdict
+from agentnanny.approval import ApprovalQueue, QueueHoldHandler
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.fingerprint import FingerprintStore, ToolStatus
+from agentnanny.types import Layer, Verdict
 
 
 @pytest.mark.parametrize("approve", [True, False])

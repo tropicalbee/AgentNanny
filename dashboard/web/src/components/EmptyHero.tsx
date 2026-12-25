@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { BrickMascot } from "@/components/brand/AgentWallMark"
+import { BrickMascot } from "@/components/brand/AgentNannyMark"
 import { cn } from "@/lib/utils"
 
 // An empty state with Brick: what belongs here, and optionally the one action that fills it.

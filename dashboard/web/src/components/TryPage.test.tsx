@@ -22,7 +22,7 @@ it("shows a helper line that follows the selected placement tab", async () => {
 
 it("submits a text sample with the page token and displays its redacted exhibit", async () => {
   const token = document.createElement("meta")
-  token.name = "agentwall-token"
+  token.name = "agentnanny-token"
   token.content = "test-dashboard-token"
   document.head.append(token)
 
@@ -48,7 +48,7 @@ it("submits a text sample with the page token and displays its redacted exhibit"
   expect(screen.getByText("No judge call was made for this inspection.")).toBeVisible()
   expect(fetch).toHaveBeenCalledWith("/api/try", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-AgentWall-Token": "test-dashboard-token" },
+    headers: { "Content-Type": "application/json", "X-AgentNanny-Token": "test-dashboard-token" },
     body: JSON.stringify({ text: "Quoted sample", placement: "description" }),
   })
 })

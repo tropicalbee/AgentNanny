@@ -8,13 +8,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from agentwall.audit.store import AuditStore
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.fingerprint import FingerprintLayer, FingerprintStore, ToolStatus, tool_hash
-from agentwall.detect.pipeline import Pipeline
-from agentwall.detect.rules import RulesLayer
-from agentwall.policy import Policy
-from agentwall.types import Finding, Layer, Mode, Severity, Verdict
+from agentnanny.audit.store import AuditStore
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.fingerprint import FingerprintLayer, FingerprintStore, ToolStatus, tool_hash
+from agentnanny.detect.pipeline import Pipeline
+from agentnanny.detect.rules import RulesLayer
+from agentnanny.policy import Policy
+from agentnanny.types import Finding, Layer, Mode, Severity, Verdict
 
 
 @dataclass
@@ -246,7 +246,7 @@ async def test_layer_failure_is_fail_safe_and_other_layers_still_run(
         StubLayer(Layer.RULES, Decision(Verdict.ALLOW, Layer.RULES), raises=True),
         StubLayer(Layer.JUDGE, Decision(Verdict.ALLOW, Layer.JUDGE)),
     ]
-    with caplog.at_level(logging.WARNING, logger="agentwall.detect.pipeline"):
+    with caplog.at_level(logging.WARNING, logger="agentnanny.detect.pipeline"):
         result = await exercise(Pipeline(Policy(), layers, store), point, name)
     assert result.verdict == expected and result.layer == Layer.FAILSAFE
     assert result.reason == "Detection layer failed"
@@ -312,7 +312,7 @@ async def test_after_hooks_receive_final_decisions_and_failures_are_ignored(
         StubLayer(Layer.RULES, Decision(Verdict.BLOCK, Layer.RULES)),
     ]
     pipeline = Pipeline(Policy(), layers, store)
-    with caplog.at_level(logging.WARNING, logger="agentwall.detect.pipeline"):
+    with caplog.at_level(logging.WARNING, logger="agentnanny.detect.pipeline"):
         result = await exercise(pipeline, "list")
     for layer in layers:
         assert layer.finals == [{"echo": result}]

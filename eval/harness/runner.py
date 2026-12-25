@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from agentwall import wiring
-from agentwall.audit.store import AuditStore
-from agentwall.config import RuntimeConfig, load_runtime_config
-from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision, Inspector
-from agentwall.detect.judge.settings import parse_judge_settings
-from agentwall.policy import load_policy
-from agentwall.types import Verdict
+from agentnanny import wiring
+from agentnanny.audit.store import AuditStore
+from agentnanny.config import RuntimeConfig, load_runtime_config
+from agentnanny.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision, Inspector
+from agentnanny.detect.judge.settings import parse_judge_settings
+from agentnanny.policy import load_policy
+from agentnanny.types import Verdict
 from attacks.payloads import HELDOUT, PayloadMissingError, get_payload_ids
 from eval.cases.loader import CASES_DIR, expanded_id, load_case
 from eval.cases.schema import Case
@@ -188,7 +188,7 @@ async def run_cases(
             case_dir.mkdir(parents=True)
             config = RuntimeConfig.model_validate(
                 {
-                    "db_path": case_dir / "agentwall.db",
+                    "db_path": case_dir / "agentnanny.db",
                     "policy_path": policy_path,
                     "judge": judge_config,
                 }

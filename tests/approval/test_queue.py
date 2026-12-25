@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-import agentwall.approval.queue as queue_module
-from agentwall.approval import ApprovalQueue
-from agentwall.audit.db import connect
-from agentwall.detect.base import CallContext, Decision
-from agentwall.types import Layer, Verdict
+import agentnanny.approval.queue as queue_module
+from agentnanny.approval import ApprovalQueue
+from agentnanny.audit.db import connect
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.types import Layer, Verdict
 
 
 @pytest.mark.parametrize("approve", [True, False])

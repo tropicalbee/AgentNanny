@@ -9,12 +9,12 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
-from agentwall import wiring
-from agentwall.approval import ApprovalQueue
-from agentwall.audit.store import AuditStore
-from agentwall.config import RuntimeConfig
-from agentwall.detect.fingerprint import FingerprintStore, ToolStatus
-from agentwall.proxy.app import create_app
+from agentnanny import wiring
+from agentnanny.approval import ApprovalQueue
+from agentnanny.audit.store import AuditStore
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.fingerprint import FingerprintStore, ToolStatus
+from agentnanny.proxy.app import create_app
 from tests.proxy_core.conftest import running_server
 from tests.proxy_core.test_relay import raw_session, unpack
 
@@ -59,7 +59,7 @@ async def test_a5_call_is_held_then_decided(workspace_tmp: Path, approve: bool) 
     with running_server(upstream_app) as upstream_url:
         config = RuntimeConfig.model_validate(
             {
-                "db_path": workspace_tmp / "agentwall.db",
+                "db_path": workspace_tmp / "agentnanny.db",
                 "policy_path": policy,
                 "approval_timeout_s": 10,
                 "servers": {"risky": {"url": upstream_url + "/mcp"}},

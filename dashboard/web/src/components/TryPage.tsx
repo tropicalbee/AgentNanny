@@ -31,7 +31,7 @@ function exhibit(result: TryResult): EventDetail {
 
 const unprintable = /[\p{C}\p{Zl}\p{Zp}\p{Zs}]/u
 
-// Mirrors _try_field in agentwall/cli.py: non-printable characters become \uXXXX.
+// Mirrors _try_field in agentnanny/cli.py: non-printable characters become \uXXXX.
 function field(value: string) {
   return Array.from(value, (char) => unprintable.test(char) && char !== " "
     ? `\\u${char.codePointAt(0)!.toString(16).padStart(4, "0")}` : char).join("")
@@ -50,7 +50,7 @@ function terminalLines(result: TryResult) {
 }
 
 function tryCommand(result: TryResult) {
-  return `agentwall try "${result.text.replace(/[\\"$`]/g, "\\$&")}" --as ${result.placement}`
+  return `agentnanny try "${result.text.replace(/[\\"$`]/g, "\\$&")}" --as ${result.placement}`
 }
 
 async function copyCommand(command: string) {
@@ -82,7 +82,7 @@ export function TryPage() {
     } catch (error) {
       setError(error instanceof ApiError && error.status === 409
         ? "An inspection is already running. Try again when it finishes."
-        : "Could not run the inspection. Check the local AgentWall configuration and try again.")
+        : "Could not run the inspection. Check the local AgentNanny configuration and try again.")
     } finally {
       setBusy(false)
     }

@@ -1,4 +1,4 @@
-"""Run the AgentWall dashboard on loopback."""
+"""Run the AgentNanny dashboard on loopback."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ from dashboard.api import create_app
 def resolve_db_path(override: Path | None = None) -> Path:
     if override is not None:
         return override
-    if db := os.environ.get("AGENTWALL_DB"):
+    if db := os.environ.get("AGENTNANNY_DB"):
         return Path(db)
     try:
-        config = yaml.safe_load(Path("agentwall.yaml").read_text(encoding="utf-8"))
+        config = yaml.safe_load(Path("agentnanny.yaml").read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError):
         config = None
     if isinstance(config, dict) and isinstance(db := config.get("db_path"), str) and db:
         return Path(db)
-    return Path(".agentwall/agentwall.db")
+    return Path(".agentnanny/agentnanny.db")
 
 
 def main() -> None:

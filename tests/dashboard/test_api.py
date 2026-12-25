@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from agentwall.approval.queue import ApprovalQueue
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.judge.cache import JudgeStore
-from agentwall.types import Layer, Verdict
+from agentnanny.approval.queue import ApprovalQueue
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.judge.cache import JudgeStore
+from agentnanny.types import Layer, Verdict
 from dashboard import api
 from dashboard.__main__ import resolve_db_path
 from dashboard.api import create_app
@@ -25,7 +25,7 @@ def build(workspace_tmp: Path) -> Path:
     dist = workspace_tmp / "dist"
     assets = dist / "assets"
     assets.mkdir(parents=True)
-    (dist / "index.html").write_text("<html><head></head><body>AgentWall</body></html>")
+    (dist / "index.html").write_text("<html><head></head><body>AgentNanny</body></html>")
     (assets / "app.js").write_text("void 0;")
     return dist
 
@@ -36,11 +36,11 @@ def client_for(db: Path, dist: Path) -> TestClient:
 
 def headers(client: TestClient) -> dict[str, str]:
     page = client.get("/")
-    match = re.search(r'name="agentwall-token" content="([^"]+)"', page.text)
+    match = re.search(r'name="agentnanny-token" content="([^"]+)"', page.text)
     assert match is not None
     return {
         "Origin": ORIGIN,
-        "X-AgentWall-Token": match.group(1),
+        "X-AgentNanny-Token": match.group(1),
         "Content-Type": "application/json",
     }
 
@@ -172,7 +172,7 @@ def test_security_headers_and_same_origin(empty_db: Path, build: Path) -> None:
             assert response.headers["x-content-type-options"] == "nosniff"
             assert response.headers["referrer-policy"] == "no-referrer"
             assert "access-control-allow-origin" not in response.headers
-        assert token["X-AgentWall-Token"] in client.get("/evidence/42").text
+        assert token["X-AgentNanny-Token"] in client.get("/evidence/42").text
         assert client.get("/assets/app.js").text == "void 0;"
         assert client.get("/assets/absent.js").status_code == 404
         assert client.get("/api/missing").status_code == 404
@@ -185,7 +185,7 @@ def test_security_headers_and_same_origin(empty_db: Path, build: Path) -> None:
         for header, value, status in (
             ("Origin", "http://localhost:8601", 403),
             ("Origin", "https://127.0.0.1:8601", 403),
-            ("X-AgentWall-Token", "wrong", 403),
+            ("X-AgentNanny-Token", "wrong", 403),
             ("Content-Type", "text/plain", 415),
         ):
             assert (
@@ -207,11 +207,11 @@ def test_security_headers_and_same_origin(empty_db: Path, build: Path) -> None:
 
 def test_resolve_database_order(workspace_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(workspace_tmp)
-    monkeypatch.delenv("AGENTWALL_DB", raising=False)
-    assert resolve_db_path() == Path(".agentwall/agentwall.db")
-    Path("agentwall.yaml").write_text("db_path: config.db\n")
+    monkeypatch.delenv("AGENTNANNY_DB", raising=False)
+    assert resolve_db_path() == Path(".agentnanny/agentnanny.db")
+    Path("agentnanny.yaml").write_text("db_path: config.db\n")
     assert resolve_db_path() == Path("config.db")
-    monkeypatch.setenv("AGENTWALL_DB", "env.db")
+    monkeypatch.setenv("AGENTNANNY_DB", "env.db")
     assert resolve_db_path() == Path("env.db")
     assert resolve_db_path(Path("cli.db")) == Path("cli.db")
 
@@ -219,7 +219,7 @@ def test_resolve_database_order(workspace_tmp: Path, monkeypatch: pytest.MonkeyP
 def try_client(path: Path, dist: Path) -> TestClient:
     policy = path.with_name("policy.yaml")
     policy.write_text("mode: enforce\n", encoding="utf-8")
-    config = path.with_name("agentwall.yaml")
+    config = path.with_name("agentnanny.yaml")
     config.write_text(f"policy_path: {policy.as_posix()}\n", encoding="utf-8")
     return TestClient(create_app(path, dist=dist, config_path=config), base_url=ORIGIN)
 

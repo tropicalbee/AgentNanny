@@ -21,8 +21,8 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp
 
-from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision
-from agentwall.types import Finding, Layer, Mode, Severity, Verdict
+from agentnanny.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision
+from agentnanny.types import Finding, Layer, Mode, Severity, Verdict
 
 
 @dataclass
@@ -196,13 +196,13 @@ async def test_headers_and_session_roundtrip(
     proxy_factory: Callable[..., SimpleNamespace],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("AGENTWALL_TEST_HEADER", "FAKE-CANARY-configured-header")
+    monkeypatch.setenv("AGENTNANNY_TEST_HEADER", "FAKE-CANARY-configured-header")
     proxy = proxy_factory(
         upstream.url,
         servers={
             "test": {
                 "url": upstream.url,
-                "headers": {"X-Api-Key": "env:AGENTWALL_TEST_HEADER"},
+                "headers": {"X-Api-Key": "env:AGENTNANNY_TEST_HEADER"},
             }
         },
     )
@@ -271,7 +271,7 @@ async def test_approval_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Keep the hung-handler backstop test fast; normal grace is covered separately.
-    monkeypatch.setattr("agentwall.proxy.relay.APPROVAL_GRACE_S", 0.01)
+    monkeypatch.setattr("agentnanny.proxy.relay.APPROVAL_GRACE_S", 0.01)
     proxy = proxy_factory(
         upstream.url,
         StubInspector(call=decision(Verdict.HOLD)),
@@ -330,7 +330,7 @@ async def test_result_enforcement(
             "content": [
                 {
                     "type": "text",
-                    "text": ("AgentWall blocked this tool result: test policy [REDACTED:canary]"),
+                    "text": ("AgentNanny blocked this tool result: test policy [REDACTED:canary]"),
                 }
             ],
             "isError": True,
@@ -781,7 +781,7 @@ async def test_failure_warnings_contain_only_context_and_exception_type(
     failure: str,
 ) -> None:
     if failure == "approval_timeout":
-        monkeypatch.setattr("agentwall.proxy.relay.APPROVAL_GRACE_S", 0.01)
+        monkeypatch.setattr("agentnanny.proxy.relay.APPROVAL_GRACE_S", 0.01)
     inspector = StubInspector(
         raises=failure == "inspector",
         delay=1 if failure == "inspect_timeout" else 0,
@@ -793,11 +793,11 @@ async def test_failure_warnings_contain_only_context_and_exception_type(
     proxy = proxy_factory(
         upstream.url, inspector, handler, inspect_timeout_s=0.02, approval_timeout_s=0.02
     )
-    with caplog.at_level(logging.WARNING, logger="agentwall.proxy.relay"):
+    with caplog.at_level(logging.WARNING, logger="agentnanny.proxy.relay"):
         async with raw_session(proxy.url) as client:
             assert (await call(client, proxy.url))["error"]["code"] == -32002
     messages = [
-        record.getMessage() for record in caplog.records if record.name == "agentwall.proxy.relay"
+        record.getMessage() for record in caplog.records if record.name == "agentnanny.proxy.relay"
     ]
     expected = {"inspector": "RuntimeError", "approval": "ValueError"}.get(failure, "TimeoutError")
     assert messages
@@ -809,7 +809,7 @@ async def test_oversized_client_request_is_413_and_logged(
     proxy_factory: Callable[..., SimpleNamespace],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("agentwall.proxy.relay.MAX_MESSAGE_BYTES", 128)
+    monkeypatch.setattr("agentnanny.proxy.relay.MAX_MESSAGE_BYTES", 128)
     proxy = proxy_factory("http://127.0.0.1:0/mcp")
 
     async def body() -> AsyncIterator[bytes]:
@@ -834,7 +834,7 @@ async def test_oversized_upstream_message_returns_error_for_each_request_id(
     transport: str,
     batch: bool,
 ) -> None:
-    monkeypatch.setattr("agentwall.proxy.relay.MAX_MESSAGE_BYTES", 128)
+    monkeypatch.setattr("agentnanny.proxy.relay.MAX_MESSAGE_BYTES", 128)
 
     async def endpoint(request: Request) -> Response:
         async def chunks() -> AsyncIterator[bytes]:
@@ -889,7 +889,7 @@ async def test_oversized_get_event_returns_errors_for_pending_session_only(
     proxy_factory: Callable[..., SimpleNamespace],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("agentwall.proxy.relay.MAX_MESSAGE_BYTES", 128)
+    monkeypatch.setattr("agentnanny.proxy.relay.MAX_MESSAGE_BYTES", 128)
 
     async def endpoint(request: Request) -> Response:
         if request.method == "POST":

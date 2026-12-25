@@ -13,10 +13,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export function post<T = { ok: true }>(path: string, body: unknown) {
-  const token = document.querySelector<HTMLMetaElement>('meta[name="agentwall-token"]')?.content
+  const token = document.querySelector<HTMLMetaElement>('meta[name="agentnanny-token"]')?.content
   return request<T>(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-AgentWall-Token": token ?? "" },
+    headers: { "Content-Type": "application/json", "X-AgentNanny-Token": token ?? "" },
     body: JSON.stringify(body),
   })
 }

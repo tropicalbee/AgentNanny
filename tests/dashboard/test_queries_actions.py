@@ -5,8 +5,8 @@ import sqlite3
 import time
 from pathlib import Path
 
-from agentwall.audit.db import connect
-from agentwall.detect.fingerprint import FingerprintStore
+from agentnanny.audit.db import connect
+from agentnanny.detect.fingerprint import FingerprintStore
 from dashboard import actions, queries
 
 

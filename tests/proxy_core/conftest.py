@@ -16,10 +16,10 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from agentwall.audit.store import AuditStore
-from agentwall.config import RuntimeConfig
-from agentwall.detect.base import HoldHandler, Inspector
-from agentwall.proxy.app import create_app
+from agentnanny.audit.store import AuditStore
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.base import HoldHandler, Inspector
+from agentnanny.proxy.app import create_app
 
 
 @pytest.fixture

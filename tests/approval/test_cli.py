@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from agentwall.approval import ApprovalQueue
-from agentwall.cli import main
-from agentwall.detect.base import CallContext, Decision
-from agentwall.types import Layer, Verdict
+from agentnanny.approval import ApprovalQueue
+from agentnanny.cli import main
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.types import Layer, Verdict
 
 
 @pytest.mark.parametrize("command,status", [("approve", "approved"), ("deny", "denied")])
@@ -65,7 +65,7 @@ def test_cli_only_reads_db_path_and_uses_default_config_path(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(workspace_tmp)
-    (workspace_tmp / "agentwall.yaml").write_text(
+    (workspace_tmp / "agentnanny.yaml").write_text(
         "db_path: approvals.db\nservers:\n  notes:\n    url: http://127.0.0.1/mcp\n"
         "    headers: {X-Api-Key: 'env:APPROVAL_UNUSED_HEADER'}\n",
         encoding="utf-8",

@@ -16,12 +16,12 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp
 
-from agentwall.approval import ApprovalQueue, QueueHoldHandler
-from agentwall.audit.store import AuditStore
-from agentwall.config import RuntimeConfig
-from agentwall.detect.base import Inspector
-from agentwall.detect.fingerprint import FingerprintStore
-from agentwall.proxy.app import create_app
+from agentnanny.approval import ApprovalQueue, QueueHoldHandler
+from agentnanny.audit.store import AuditStore
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.base import Inspector
+from agentnanny.detect.fingerprint import FingerprintStore
+from agentnanny.proxy.app import create_app
 
 
 @pytest.fixture

@@ -5,13 +5,13 @@ import re
 
 import pytest
 
-from agentwall.detect.judge.prompt import (
+from agentnanny.detect.judge.prompt import (
     INVALID_REASON,
     SYSTEM_PROMPT,
     build_user_message,
     parse_verdict,
 )
-from agentwall.types import Verdict
+from agentnanny.types import Verdict
 from tests.llm_judge.conftest import verdict_json
 
 

@@ -14,7 +14,7 @@ dist/
 !.env.example
 # Fake canary files are part of the sandbox and must be committed.
 !sandbox/fake_home/**/.env
-agentwall.yaml
+agentnanny.yaml
 policy.yaml
 
 # Third-party datasets, downloaded by the user (licenses checked before anything is committed)
@@ -22,7 +22,7 @@ third_party/
 
 # Runtime data and agent temp files
 .scratch/
-.agentwall/
+.agentnanny/
 *.db
 *.db-wal
 *.db-shm

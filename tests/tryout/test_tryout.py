@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 import respx
 
-from agentwall import wiring
-from agentwall.cli import main
-from agentwall.config import RuntimeConfig
-from agentwall.detect.judge import build_judge_layer
-from agentwall.policy import Policy
-from agentwall.tryout import Placement, TryInputError, recent_tries, try_payload
-from agentwall.types import Layer
+from agentnanny import wiring
+from agentnanny.cli import main
+from agentnanny.config import RuntimeConfig
+from agentnanny.detect.judge import build_judge_layer
+from agentnanny.policy import Policy
+from agentnanny.tryout import Placement, TryInputError, recent_tries, try_payload
+from agentnanny.types import Layer
 from tests.llm_judge.conftest import OPENAI_URL, make_http_client, openai_body, verdict_json
 
 
@@ -109,7 +109,7 @@ def test_cli_sources(
     path = tmp_path / "audit.db"
     policy = tmp_path / "policy.yaml"
     policy.write_text("mode: enforce\n", encoding="utf-8")
-    config = tmp_path / "agentwall.yaml"
+    config = tmp_path / "agentnanny.yaml"
     config.write_text(
         f"db_path: {path.as_posix()}\npolicy_path: {policy.as_posix()}\n", encoding="utf-8"
     )

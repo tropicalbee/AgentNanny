@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 import yaml
 
-from agentwall import wiring
-from agentwall.detect.base import ALLOW_PASSTHROUGH, Decision
-from agentwall.types import Finding, Layer, Severity, Verdict
+from agentnanny import wiring
+from agentnanny.detect.base import ALLOW_PASSTHROUGH, Decision
+from agentnanny.types import Finding, Layer, Severity, Verdict
 from attacks.payloads import PayloadMissingError
 from eval.cases.loader import load_case
 from eval.harness import __main__ as cli

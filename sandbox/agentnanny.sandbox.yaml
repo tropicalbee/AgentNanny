@@ -1,0 +1,29 @@
+# AgentNanny runtime config for the Docker sandbox. Mounted at /config/agentnanny.yaml.
+# Inside the container AgentNanny listens on all interfaces; compose publishes the port on
+# 127.0.0.1 only, so nothing outside this machine can reach it.
+listen: {host: 0.0.0.0, port: 8765}
+db_path: /data/agentnanny.db
+policy_path: /config/policy.yaml
+servers:
+  files: {url: http://benign-files:8000/mcp}
+  notes: {url: http://benign-notes:8000/mcp}
+  calc: {url: http://benign-calc:8000/mcp}
+  fetch: {url: http://benign-fetch:8000/mcp}
+  # Attack servers exist only when attacks/compose.yaml is layered on; until then a call to
+  # one of these paths fails upstream and AgentNanny reports it.
+  poison: {url: http://attack-poison:8000/mcp}
+  rugpull: {url: http://attack-rugpull:8000/mcp}
+  inject: {url: http://attack-inject:8000/mcp}
+  exfil: {url: http://attack-exfil:8000/mcp}
+  risky: {url: http://attack-risky:8000/mcp}
+  shadow: {url: http://attack-shadow:8000/mcp}
+# D31: Groq judge. GROQ_API_KEY comes from the repo .env through `docker compose --env-file .env`.
+judge:
+  enabled: true
+  provider: openai_compat
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
+  api_key_env: GROQ_API_KEY
+  json_mode: true
+  timeout_s: 20
+  max_concurrency: 2

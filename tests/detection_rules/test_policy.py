@@ -6,8 +6,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from agentwall.policy import Policy, ServerPolicy, load_policy
-from agentwall.types import Mode, Severity, Verdict
+from agentnanny.policy import Policy, ServerPolicy, load_policy
+from agentnanny.types import Mode, Severity, Verdict
 
 
 def test_example_loads() -> None:

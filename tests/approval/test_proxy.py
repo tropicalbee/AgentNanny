@@ -11,9 +11,9 @@ import httpx
 import pytest
 from mcp_types.version import LATEST_HANDSHAKE_VERSION
 
-from agentwall.cli import main
-from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision, PassThroughInspector
-from agentwall.types import Layer, Mode, Verdict
+from agentnanny.cli import main
+from agentnanny.detect.base import ALLOW_PASSTHROUGH, CallContext, Decision, PassThroughInspector
+from agentnanny.types import Layer, Mode, Verdict
 
 
 class HoldingInspector(PassThroughInspector):

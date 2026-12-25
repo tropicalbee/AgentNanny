@@ -4,16 +4,16 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from agentwall.proxy.pending import PendingRequests
-from agentwall.proxy.relay import relay_headers
-from agentwall.proxy.sse import parse_sse
+from agentnanny.proxy.pending import PendingRequests
+from agentnanny.proxy.relay import relay_headers
+from agentnanny.proxy.sse import parse_sse
 
 
 def test_pending_requests_isolate_servers_sessions_and_expire(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     now = 100.0
-    monkeypatch.setattr("agentwall.proxy.pending.time.monotonic", lambda: now)
+    monkeypatch.setattr("agentnanny.proxy.pending.time.monotonic", lambda: now)
     pending = PendingRequests()
     for server, session in [("a", "one"), ("a", "two"), ("b", "one"), ("a", None)]:
         pending.add(server, session, "1", "tools/call", {"name": server}, 42)

@@ -40,7 +40,7 @@ APPROVALS = {
 
 
 def test_extract_token_present() -> None:
-    html = '<html><head><meta name="agentwall-token" content="abc_-123"></head></html>'
+    html = '<html><head><meta name="agentnanny-token" content="abc_-123"></head></html>'
     assert demo.extract_token(html) == "abc_-123"
 
 

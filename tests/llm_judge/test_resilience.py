@@ -14,9 +14,9 @@ import pytest
 import respx
 from pydantic import ValidationError
 
-from agentwall.audit.db import connect, ensure_module_schema
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.judge import (
+from agentnanny.audit.db import connect, ensure_module_schema
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.judge import (
     AnthropicJudgeClient,
     JudgeLayer,
     JudgeRaw,
@@ -24,10 +24,10 @@ from agentwall.detect.judge import (
     JudgeUnavailable,
     OpenAICompatJudgeClient,
 )
-from agentwall.detect.judge.cache import _DDL, JudgeStore
-from agentwall.detect.judge.prompt import SYSTEM_PROMPT
-from agentwall.detect.judge.resilience import JudgeResilience
-from agentwall.types import Layer, Verdict
+from agentnanny.detect.judge.cache import _DDL, JudgeStore
+from agentnanny.detect.judge.prompt import SYSTEM_PROMPT
+from agentnanny.detect.judge.resilience import JudgeResilience
+from agentnanny.types import Layer, Verdict
 from tests.llm_judge.conftest import (
     ANTHROPIC_URL,
     OPENAI_URL,

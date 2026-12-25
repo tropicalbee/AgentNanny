@@ -8,17 +8,17 @@ import httpx
 import pytest
 import respx
 
-from agentwall.audit.db import connect
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.fingerprint import tool_hash
-from agentwall.detect.judge import (
+from agentnanny.audit.db import connect
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.fingerprint import tool_hash
+from agentnanny.detect.judge import (
     JudgeLayer,
     JudgeRaw,
     JudgeUnavailable,
     OpenAICompatJudgeClient,
     parse_judge_settings,
 )
-from agentwall.types import Finding, Layer, Severity, Verdict
+from agentnanny.types import Finding, Layer, Severity, Verdict
 from tests.llm_judge.conftest import OPENAI_URL, last_json, openai_body, verdict_json
 
 CTX = CallContext(server="srv", session_id="s1", request_id="r1", tool="read_file")

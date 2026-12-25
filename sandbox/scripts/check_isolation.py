@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-PROJECT = "agentwall-sandbox"
+PROJECT = "agentnanny-sandbox"
 NETWORK = f"{PROJECT}_internal"
 IMAGE = "python:3.12-slim"
 

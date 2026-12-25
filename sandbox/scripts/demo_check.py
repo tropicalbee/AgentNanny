@@ -1,6 +1,6 @@
 """Check from the host that the MVP demo works against the running Docker stack.
 
-Talks only to AgentWall and the dashboard. Never connects to an attack server.
+Talks only to AgentNanny and the dashboard. Never connects to an attack server.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ RESTART_HINT = (
     "restart attack-rugpull with "
     "`docker compose -f sandbox/compose.yaml -f attacks/compose.yaml restart attack-rugpull`"
 )
-_TOKEN_RE = re.compile(r'<meta\s+name="agentwall-token"\s+content="([^"]+)"')
+_TOKEN_RE = re.compile(r'<meta\s+name="agentnanny-token"\s+content="([^"]+)"')
 
 
 def extract_token(html: str) -> str | None:
@@ -107,12 +107,12 @@ async def check_approval(proxy: str, dash: httpx.AsyncClient) -> tuple[bool, str
             return False, "no pending approval for files/write_file within 20 s"
         token = extract_token((await dash.get("/")).text)
         if token is None:
-            return False, "agentwall-token meta tag not found"
+            return False, "agentnanny-token meta tag not found"
         origin = str(dash.base_url).rstrip("/")
         resp = await dash.post(
             f"/api/approvals/{item['id']}",
             json={"approve": True},
-            headers={"Origin": origin, "X-AgentWall-Token": token},
+            headers={"Origin": origin, "X-AgentNanny-Token": token},
         )
         result = await asyncio.wait_for(task, 30)
     except BaseException:
@@ -154,7 +154,7 @@ async def run(proxy: str, dashboard: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check the AgentWall MVP demo stack.")
+    parser = argparse.ArgumentParser(description="Check the AgentNanny MVP demo stack.")
     parser.add_argument("--proxy", default="http://127.0.0.1:8765")
     parser.add_argument("--dashboard", default="http://127.0.0.1:8601")
     args = parser.parse_args()

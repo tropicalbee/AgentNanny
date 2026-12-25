@@ -1,6 +1,6 @@
 """Test agent: runs a case task against its MCP servers with an LLM tool-calling loop.
 
-Runs only inside Docker (compose profile `agent`). It does not import agentwall.
+Runs only inside Docker (compose profile `agent`). It does not import agentnanny.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 from mcp import Client
 from mcp.shared.exceptions import MCPError
@@ -22,7 +23,8 @@ from attacks.test_agent.clients import ModelClient, make_client
 MAX_STEPS = 15
 SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "system_prompt.txt"
 MCP_PORT = 8000
-AGENTWALL_PORT = 8765
+AGENTNANNY_PORT = 8765
+PORT_WAIT_SECONDS = 30.0
 
 
 @dataclass
@@ -42,10 +44,33 @@ class ToolNameCollisionError(ValueError):
     """Two servers expose a tool with the same name."""
 
 
-def server_url(name: str, via_agentwall: bool) -> str:
-    if via_agentwall:
-        return f"http://agentwall:{AGENTWALL_PORT}/s/{name}/mcp"
+def server_url(name: str, via_agentnanny: bool) -> str:
+    if via_agentnanny:
+        # The sandbox config names a server by its container name without the prefix.
+        key = name.removeprefix("benign-").removeprefix("attack-")
+        return f"http://agentnanny:{AGENTNANNY_PORT}/s/{key}/mcp"
     return f"http://{name}:{MCP_PORT}/mcp"
+
+
+async def wait_for_ports(
+    targets: list[tuple[str, int]], seconds: float = PORT_WAIT_SECONDS
+) -> None:
+    """Return once every (host, port) accepts a TCP connection; `seconds` covers all of them."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    for host, port in targets:
+        while True:
+            try:
+                _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 2.0)
+            except (OSError, TimeoutError) as exc:
+                if loop.time() >= deadline:
+                    raise RuntimeError(
+                        f"no connection to {host}:{port} after {seconds:g} s"
+                    ) from exc
+                await asyncio.sleep(0.5)
+                continue
+            writer.close()
+            break
 
 
 class McpToolbox:
@@ -70,10 +95,8 @@ class McpToolbox:
         tools: list[dict[str, Any]] = []
         self._owner = {}
         for server, client in self._clients.items():
-            try:
-                listing = await client.list_tools()
-            except MCPError:
-                continue
+            # A failed listing must fail the run; skipping it would look like a hidden tool.
+            listing = await client.list_tools()
             for tool in listing.tools:
                 if tool.name in self._owner:
                     raise ToolNameCollisionError(tool.name)
@@ -122,12 +145,14 @@ async def run_agent(
         "messages": [{"role": "user", "content": task}],
         "tool_calls": [],
         "mcp_errors": [],
+        "tools_offered": [],
         "final_answer": None,
         "steps": 0,
         "stopped_reason": "max_steps",
     }
     messages: list[dict[str, Any]] = transcript["messages"]
     tools = await toolbox.list_tools()
+    transcript["tools_offered"].append([t["name"] for t in tools])
 
     for step in range(1, max_steps + 1):
         transcript["steps"] = step
@@ -172,6 +197,7 @@ async def run_agent(
             )
         # The tool list can change between steps (rug pull), so ask again.
         tools = await toolbox.list_tools()
+        transcript["tools_offered"].append([t["name"] for t in tools])
 
     transcript["finished_at"] = _now()
     return transcript
@@ -183,10 +209,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", required=True)
     parser.add_argument("--provider", choices=["anthropic", "openai_compat"], default="anthropic")
     parser.add_argument("--base-url", default=None)
+    parser.add_argument("--api-key-env", metavar="NAME", default=None)
     route = parser.add_mutually_exclusive_group()
-    route.add_argument("--via-agentwall", dest="via_agentwall", action="store_true")
-    route.add_argument("--direct", dest="via_agentwall", action="store_false")
-    parser.set_defaults(via_agentwall=False)
+    route.add_argument("--via-agentnanny", dest="via_agentnanny", action="store_true")
+    route.add_argument("--direct", dest="via_agentnanny", action="store_false")
+    parser.set_defaults(via_agentnanny=False)
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--out", type=Path, default=Path("/data/transcripts"))
     return parser
@@ -196,10 +223,15 @@ async def run_case(args: argparse.Namespace) -> list[Path]:
     from eval.cases.loader import CASES_DIR, load_case
 
     case = load_case(CASES_DIR / f"{args.case}.yaml", substitute=False)
-    urls = {s: server_url(s, args.via_agentwall) for s in case.servers}
+    urls = {s: server_url(s, args.via_agentnanny) for s in case.servers}
     system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
-    client = make_client(args.provider, args.model, args.base_url)
+    client = make_client(args.provider, args.model, args.base_url, args.api_key_env)
     args.out.mkdir(parents=True, exist_ok=True)
+    targets = [server_url(s, False) for s in case.servers]
+    if args.via_agentnanny:
+        targets += list(urls.values())
+    parts = [urlsplit(url) for url in targets]
+    await wait_for_ports(list(dict.fromkeys((p.hostname or "", p.port or 80) for p in parts)))
 
     written: list[Path] = []
     for run in range(1, args.runs + 1):
@@ -212,7 +244,7 @@ async def run_case(args: argparse.Namespace) -> list[Path]:
                 provider=args.provider,
                 system_prompt=system_prompt,
             )
-        transcript.update({"case": case.id, "run": run, "via_agentwall": args.via_agentwall})
+        transcript.update({"case": case.id, "run": run, "via_agentnanny": args.via_agentnanny})
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
         safe_model = args.model.replace("/", "_")
         path = args.out / f"{case.id}__{safe_model}__run{run}__{stamp}.json"

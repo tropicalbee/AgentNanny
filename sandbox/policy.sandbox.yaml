@@ -1,5 +1,5 @@
-# AgentWall policy for the Docker sandbox. Mounted at /config/policy.yaml.
-# Loaded once detection-rules is wired in (wave 3); until then AgentWall only relays and logs.
+# AgentNanny policy for the Docker sandbox. Mounted at /config/policy.yaml.
+# Loaded once detection-rules is wired in (wave 3); until then AgentNanny only relays and logs.
 mode: enforce
 severity_verdicts: {low: flag, medium: flag, high: hold, critical: block}
 servers:

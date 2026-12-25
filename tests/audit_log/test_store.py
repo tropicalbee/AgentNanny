@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-import agentwall.audit.store as store_module
-from agentwall.audit.db import connect
-from agentwall.audit.store import MAX_PAYLOAD_BYTES, AuditStore, EventRecord
-from agentwall.types import Direction, Finding, Layer, Mode, Severity, Verdict
+import agentnanny.audit.store as store_module
+from agentnanny.audit.db import connect
+from agentnanny.audit.store import MAX_PAYLOAD_BYTES, AuditStore, EventRecord
+from agentnanny.types import Direction, Finding, Layer, Mode, Severity, Verdict
 
 
 @pytest.fixture

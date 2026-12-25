@@ -7,7 +7,7 @@
 **/*.py[cod]
 .pytest_cache
 .ruff_cache
-.agentwall
+.agentnanny
 .scratch
 third_party
 *.db
@@ -15,7 +15,7 @@ third_party
 *.db-shm
 sandbox/runtime
 eval/results
-agentwall.yaml
+agentnanny.yaml
 policy.yaml
 *.pem
 docs

@@ -52,7 +52,7 @@ export function Tools({ tools, onChanged }: { tools: Tool[]; onChanged: () => vo
     group.push(tool)
     groups.set(tool.server, group)
   }
-  if (tools.length === 0) return <EmptyHero small title="No tools fingerprinted yet" text="Tool versions appear here after AgentWall fingerprints a server's tool listing." />
+  if (tools.length === 0) return <EmptyHero small title="No tools fingerprinted yet" text="Tool versions appear here after AgentNanny fingerprints a server's tool listing." />
   return <div className="page-content">{Array.from(groups, ([server, entries]) => (
     <Card key={server} className="panel">
       <CardHeader className="panel-header">

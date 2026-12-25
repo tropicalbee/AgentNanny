@@ -24,7 +24,7 @@ def _remaining(expires_at: float, now: float) -> str:
 def render(open_conn: Callable[[], sqlite3.Connection], db_path: Path) -> None:
     st.subheader("Approvals")
     try:
-        import agentwall.approval  # noqa: F401
+        import agentnanny.approval  # noqa: F401
     except ImportError:
         st.write("Approvals become available when the approval module is installed.")
         return

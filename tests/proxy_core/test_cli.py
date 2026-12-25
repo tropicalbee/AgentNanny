@@ -5,9 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from agentwall import __version__
-from agentwall.cli import main
-from agentwall.detect.base import DenyingHoldHandler, PassThroughInspector
+from agentnanny import __version__
+from agentnanny.cli import main
+from agentnanny.detect.base import DenyingHoldHandler, PassThroughInspector
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -29,7 +29,7 @@ def test_serve_wiring(workspace_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> N
         encoding="utf-8",
     )
     runner = Mock()
-    monkeypatch.setattr("agentwall.cli.uvicorn.run", runner)
+    monkeypatch.setattr("agentnanny.cli.uvicorn.run", runner)
     main(["serve", "--config", str(path)])
     runner.assert_called_once()
     assert runner.call_args.kwargs == {
@@ -52,7 +52,7 @@ def test_invalid_config_does_not_echo_secret(
 
 
 async def test_default_contract_implementations() -> None:
-    from agentwall.detect.base import ALLOW_PASSTHROUGH, CallContext
+    from agentnanny.detect.base import ALLOW_PASSTHROUGH, CallContext
 
     ctx = CallContext("test", None, "1")
     inspector = PassThroughInspector()

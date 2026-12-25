@@ -1,0 +1,12 @@
+# llama-3.3-70b-versatile from D37 was retired by Groq on 2026-08-16.
+models:
+  - name: gpt-oss-20b
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-20b
+    api_key_env: GROQ_API_KEY
+  - name: qwen3.8-27b
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    model: qwen/qwen3.8-27b
+    api_key_env: GROQ_API_KEY

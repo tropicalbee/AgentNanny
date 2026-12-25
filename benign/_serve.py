@@ -17,7 +17,7 @@ ALLOWED_HOSTS = [
     "benign-notes:*",
     "benign-calc:*",
     "benign-fetch:*",
-    "agentwall:*",
+    "agentnanny:*",
 ]
 
 

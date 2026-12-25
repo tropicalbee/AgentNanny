@@ -1,6 +1,6 @@
-"""Read-only queries over the AgentWall SQLite database.
+"""Read-only queries over the AgentNanny SQLite database.
 
-Every function takes an open sqlite3 connection (from agentwall.audit.db.connect)
+Every function takes an open sqlite3 connection (from agentnanny.audit.db.connect)
 and only runs SELECT statements. Tables written by other modules may not exist
 yet, so each query degrades to an empty result when its table is missing.
 """

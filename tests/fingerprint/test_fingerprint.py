@@ -7,14 +7,14 @@ from typing import Any
 
 import pytest
 
-from agentwall.detect.base import CallContext, Decision
-from agentwall.detect.fingerprint import (
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.fingerprint import (
     FingerprintLayer,
     FingerprintStore,
     ToolStatus,
     tool_hash,
 )
-from agentwall.types import Layer, Severity, Verdict
+from agentnanny.types import Layer, Severity, Verdict
 
 SERVER = "files"
 

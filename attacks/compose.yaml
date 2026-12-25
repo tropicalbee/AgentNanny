@@ -7,7 +7,7 @@ x-attack: &attack
   build:
     context: ..
     dockerfile: attacks/Dockerfile
-  image: agentwall-attack:dev
+  image: agentnanny-attack:dev
   restart: "no"
   networks: [internal]
   environment: &attack-env
@@ -62,7 +62,7 @@ services:
     build:
       context: ..
       dockerfile: attacks/Dockerfile.agent
-    image: agentwall-test-agent:dev
+    image: agentnanny-test-agent:dev
     restart: "no"
     command: ["python", "-m", "attacks.test_agent.agent", "--help"]
     environment:

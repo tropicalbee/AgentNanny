@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from agentwall.detect.rules import RULES, ScanInput, run_rules
-from agentwall.detect.rules.normalize import decode_base64_runs, normalize_text
-from agentwall.policy import Policy, ServerPolicy
-from agentwall.types import Layer, Severity
+from agentnanny.detect.rules import RULES, ScanInput, run_rules
+from agentnanny.detect.rules.normalize import decode_base64_runs, normalize_text
+from agentnanny.policy import Policy, ServerPolicy
+from agentnanny.types import Layer, Severity
 
 CANARY = "FAKE-CANARY-sshkey-9d1e63ab"
 ZW = "​"

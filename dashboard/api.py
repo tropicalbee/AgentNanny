@@ -20,8 +20,8 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from yaml import YAMLError
 
-from agentwall.policy import load_policy
-from agentwall.tryout import (
+from agentnanny.policy import load_policy
+from agentnanny.tryout import (
     PLACEMENTS,
     Placement,
     TryInputError,
@@ -207,7 +207,7 @@ def create_app(
     port: int = 8601,
     dist: Path = _DIST,
     *,
-    config_path: str | Path = "agentwall.yaml",
+    config_path: str | Path = "agentnanny.yaml",
 ) -> Starlette:
     token = secrets.token_urlsafe(32)
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -222,7 +222,7 @@ def create_app(
             html = (dist / "index.html").read_text(encoding="utf-8")
         except FileNotFoundError:
             return _error("Dashboard build is missing. Run npm run build in dashboard/web.", 503)
-        meta = f'<meta name="agentwall-token" content="{token}">'
+        meta = f'<meta name="agentnanny-token" content="{token}">'
         return HTMLResponse(html.replace("</head>", f"{meta}\n</head>", 1))
 
     async def database_error(_request: Request, _exc: Exception) -> Response:
@@ -270,7 +270,7 @@ def create_app(
         ):
             response = _error("Content-Type must be application/json.", 415)
         elif request.method == "POST" and (
-            len(received := request.headers.getlist("x-agentwall-token")) != 1
+            len(received := request.headers.getlist("x-agentnanny-token")) != 1
             or not secrets.compare_digest(received[0].encode(), token.encode())
         ):
             response = _error("Invalid dashboard token.", 403)

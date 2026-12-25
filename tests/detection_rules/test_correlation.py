@@ -4,8 +4,8 @@ import base64
 
 import pytest
 
-from agentwall.detect.rules import RULES, Rule, ScanInput, run_rules
-from agentwall.types import Finding, Layer, Severity
+from agentnanny.detect.rules import RULES, Rule, ScanInput, run_rules
+from agentnanny.types import Finding, Layer, Severity
 
 
 @pytest.mark.parametrize("kind", ["tool_definition", "call_arguments", "call_result"])

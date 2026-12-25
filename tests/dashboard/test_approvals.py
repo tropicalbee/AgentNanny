@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from agentwall.approval.queue import ApprovalQueue
-from agentwall.audit.db import connect
-from agentwall.detect.base import CallContext, Decision
-from agentwall.types import Layer, Verdict
+from agentnanny.approval.queue import ApprovalQueue
+from agentnanny.audit.db import connect
+from agentnanny.detect.base import CallContext, Decision
+from agentnanny.types import Layer, Verdict
 from dashboard import actions, queries
 
 APP = str(Path(__file__).resolve().parents[2] / "dashboard" / "app.py")
@@ -34,7 +34,7 @@ def _status(db: Path, approval_id: str) -> tuple[str, str | None]:
 
 def _run(db: Path, monkeypatch: pytest.MonkeyPatch, workspace_tmp: Path) -> AppTest:
     monkeypatch.chdir(workspace_tmp)
-    monkeypatch.setenv("AGENTWALL_DB", str(db))
+    monkeypatch.setenv("AGENTNANNY_DB", str(db))
     at = AppTest.from_file(APP, default_timeout=30)
     at.run()
     at.sidebar.radio[0].set_value("Approvals").run()

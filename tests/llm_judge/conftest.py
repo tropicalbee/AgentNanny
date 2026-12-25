@@ -27,7 +27,7 @@ def workspace_tmp() -> Path:
 
 @pytest.fixture
 def db_path(workspace_tmp: Path) -> Path:
-    return workspace_tmp / "agentwall.db"
+    return workspace_tmp / "agentnanny.db"
 
 
 @pytest.fixture
