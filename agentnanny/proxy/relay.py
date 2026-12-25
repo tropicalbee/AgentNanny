@@ -305,7 +305,11 @@ class Relay:
         if unmatched and mode != Mode.OFF and isinstance(result, dict):
             if isinstance(result.get("tools"), list):
                 method = "tools/list"
-            elif isinstance(result.get("content"), list) or "structuredContent" in result:
+            elif (
+                isinstance(result.get("content"), list)
+                or "structuredContent" in result
+                or "inputRequests" in result
+            ):
                 method = "tools/call"
         inspected = (
             mode != Mode.OFF and isinstance(result, dict) and method in ("tools/list", "tools/call")

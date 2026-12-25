@@ -268,6 +268,7 @@ npm test
 
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
+- It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.
 - It supports MCP over Streamable HTTP, not stdio.
 - It has been tested with Claude Code. Other clients that support Streamable HTTP use the same URL, but I haven't tested them.
 - It is built for one person on one machine, and it can't help if that machine is already compromised.
