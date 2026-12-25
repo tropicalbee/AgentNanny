@@ -29,6 +29,14 @@ def workspace_tmp() -> Path:
     return path
 
 
+@pytest.fixture
+def dead_upstream() -> Iterator[str]:
+    # Not port 0: HTTP clients turn it into port 80. Bound without listen() refuses connections.
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        yield f"http://127.0.0.1:{reserved.getsockname()[1]}/mcp"
+
+
 @contextmanager
 def running_server(app: ASGIApp) -> Iterator[str]:
     with socket.socket() as listener:

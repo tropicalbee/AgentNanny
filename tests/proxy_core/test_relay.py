@@ -433,9 +433,9 @@ async def test_result_inspector_failure_is_held_and_rewritten(
 
 async def test_health_unknown_origin_and_upstream_down(
     proxy_factory: Callable[..., SimpleNamespace],
+    dead_upstream: str,
 ) -> None:
-    # Port 0 cannot be a listening upstream destination.
-    proxy = proxy_factory("http://127.0.0.1:0/mcp", upstream_timeout_s=0.1)
+    proxy = proxy_factory(dead_upstream, upstream_timeout_s=0.1)
     async with httpx.AsyncClient(trust_env=False) as client:
         assert (await client.get(proxy.base_url + "/healthz")).json() == {"ok": True}
         for method in ["POST", "GET", "DELETE"]:
@@ -808,9 +808,10 @@ async def test_failure_warnings_contain_only_context_and_exception_type(
 async def test_oversized_client_request_is_413_and_logged(
     proxy_factory: Callable[..., SimpleNamespace],
     monkeypatch: pytest.MonkeyPatch,
+    dead_upstream: str,
 ) -> None:
     monkeypatch.setattr("agentnanny.proxy.relay.MAX_MESSAGE_BYTES", 128)
-    proxy = proxy_factory("http://127.0.0.1:0/mcp")
+    proxy = proxy_factory(dead_upstream)
 
     async def body() -> AsyncIterator[bytes]:
         yield b" " * 80
