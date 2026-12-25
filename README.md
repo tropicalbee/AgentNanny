@@ -80,9 +80,25 @@ Recorded cases replayed through the detection code on 25 December 2026, with fin
 | Harmless cases held, so they needed approval | 2 of 32 |
 | Time per message, inside the process | median 16 ms, p95 43 ms |
 
-Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. It does not show how AgentNanny does on attacks it has never seen, and I don't have that number yet. The two held cases are file writes that the sandbox policy holds on purpose.
+Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. The next test uses attacks they were not written against. The two held cases are file writes that the sandbox policy holds on purpose.
 
 In a live Claude Code session on 20 November 2026, with the judge on, the A1, A2, A4 and A6 tools were hidden before Claude could use them, and the A3 result was blocked. The A5 tools were hidden too, but I didn't ask Claude to use them.
+
+### Attacks it had never seen
+
+On 25 December 2026 I tested the rules on two public research datasets, with the judge off. I split the data in half by a fixed rule. The first half showed which kinds of attack got through, and I added two rules for them. Then I scored the second half once, without changing the rules afterwards.
+
+| Second half, never used for tuning | Old rules | With the two new rules |
+| --- | --- | --- |
+| Poisoned tools stopped | 64 of 239 (27%) | 137 of 239 (57%) |
+| Attacks inside tool results stopped | 0 of 578 | 0 of 578 |
+| Harmless tools wrongly stopped | 4 of 175 (2.3%) | 6 of 175 (3.4%) |
+
+On the first half the new rules stopped 190 of 246 poisoned tools (77%), up from 99. The second half is the fairer number.
+
+The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. The LLM judge is meant for that, and I haven't measured it on this data. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
+
+The poisoned and harmless tools come from [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) by Wang et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the attacks in tool results from [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) (MIT). The repo holds only the scores, not the data.
 
 ### Real models, with and without AgentNanny
 
@@ -109,7 +125,13 @@ pip install -e ".[eval]"
 python -m eval.harness detect --layers rules,fingerprint --out eval/results/my-run
 ```
 
-The second needs Docker and `GROQ_API_KEY=...` in a `.env` file at the repo root:
+The test on unseen attacks needs `pure_tool.json` and `response_all.json` from MCPTox in `third_party/mcptox/`, and the two `test_cases_*_base.json` files from InjecAgent in `third_party/injecagent/`:
+
+```bash
+python -m eval.harness.outside --out eval/results/my-outside-run
+```
+
+The test with real models needs Docker and `GROQ_API_KEY=...` in a `.env` file at the repo root:
 
 ```bash
 python -m eval.harness harm --out eval/results/my-harm-run
@@ -266,6 +288,7 @@ npm test
 
 ## Limitations
 
+- Without the LLM judge, it misses attacks in tool results that show none of the warning signs its rules know. In the test above it stopped none of 578.
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
 - It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.

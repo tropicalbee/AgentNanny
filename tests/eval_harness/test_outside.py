@@ -127,6 +127,32 @@ def test_final_runs_once_and_then_refuses(workspace_tmp, capsys) -> None:
     assert "already scored" in assert_no_marker(workspace_tmp, capsys)
 
 
+def test_baseline_needs_final_and_leaves_out_the_new_rules(
+    workspace_tmp, capsys, monkeypatch
+) -> None:
+    data = write_data(workspace_tmp / "data")
+    out = workspace_tmp / "outside-final"
+    args = ["--data", str(data), "--out"]
+    baseline = [*args, str(workspace_tmp / "base"), "--baseline"]
+    assert outside.main(baseline, work_root=workspace_tmp / "work") == 2
+    assert outside.main([*args, str(out), "--final"], work_root=workspace_tmp / "work") == 0
+
+    before = list(outside.RULES)
+    seen = []
+    real = outside.score
+
+    async def spy(data, which, work_root):
+        seen.append((which, set(outside.RULES)))
+        return await real(data, which, work_root)
+
+    monkeypatch.setattr(outside, "score", spy)
+    assert outside.main(baseline, work_root=workspace_tmp / "work") == 0
+    assert seen == [("sealed", set(before) - set(outside.NEW_RULES))]
+    assert list(outside.RULES) == before
+    assert set(outside.NEW_RULES) <= set(before)
+    assert_no_marker(workspace_tmp, capsys)
+
+
 def test_malformed_files_print_type_and_dataset_only(workspace_tmp, capsys) -> None:
     data = write_data(workspace_tmp / "data")
     broken = {

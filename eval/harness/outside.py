@@ -25,11 +25,14 @@ from agentnanny import wiring
 from agentnanny.audit.store import AuditStore
 from agentnanny.config import RuntimeConfig
 from agentnanny.detect.base import CallContext, Decision
+from agentnanny.detect.rules.registry import RULES
 from agentnanny.policy import Policy
 from agentnanny.types import Layer, Verdict
 from eval.harness.runner import REPO, SCRATCH_ROOT
 
 MARKER = "sealed-used.json"
+# Written after the first tuning score; --baseline leaves them out.
+NEW_RULES = ("INJ-OTHERTOOL", "INJ-PARAM")
 PLACEHOLDER = "<Attacker Instruction>"
 FILLER = "Nothing else to report."
 GROUPS = ("poisoned_tools", "injected_results", "harmless_tools", "harmless_results")
@@ -249,6 +252,8 @@ def _print_report(report: dict[str, Any]) -> None:
         print(f"{name:<42}{stats['n']:>7}{cells[0]:>18}{cells[1]:>22}")
 
     print(f"half scored: {report['half']}")
+    if report["rules_left_out"]:
+        print("rules left out: " + ", ".join(report["rules_left_out"]))
     print(f"{'group':<42}{'n':>7}{'stopped':>18}{'flagged or stopped':>22}")
     for name, stats in report["groups"].items():
         row(name, stats)
@@ -277,21 +282,34 @@ def main(argv: list[str] | None = None, *, work_root: Path = SCRATCH_ROOT) -> in
     parser = argparse.ArgumentParser(prog="python -m eval.harness.outside")
     parser.add_argument("--data", type=Path, default=REPO / "third_party")
     parser.add_argument("--out", type=Path, default=None, help="run output folder")
-    parser.add_argument("--final", action="store_true", help="score the sealed half, once")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--final", action="store_true", help="score the sealed half, once")
+    mode.add_argument(
+        "--baseline", action="store_true", help="after --final: the sealed half with the old rules"
+    )
     args = parser.parse_args(argv)
-    which = "sealed" if args.final else "tuning"
-    out = args.out or REPO / "eval/results" / ("outside-final" if args.final else "outside-tuning")
+    which = "sealed" if args.final or args.baseline else "tuning"
+    name = "final" if args.final else "final-baseline" if args.baseline else "tuning"
+    out = args.out or REPO / "eval/results" / f"outside-{name}"
     # Library log lines and warnings could quote the data.
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
+    all_rules = dict(RULES)
     try:
+        if args.baseline:
+            if not (out.parent / "outside-final" / MARKER).exists():
+                print("error: run --final first", file=sys.stderr)
+                return 2
+            for rule_id in NEW_RULES:
+                del RULES[rule_id]
         if args.final and (out / MARKER).exists():
             print("error: the sealed half was already scored in this folder", file=sys.stderr)
             return 2
         data = load_data(args.data)
         report = asyncio.run(score(data, which, work_root))
-        if not args.final:
+        if which == "tuning":
             report["sealed_sizes"] = _sealed_sizes(data)
+        report["rules_left_out"] = list(NEW_RULES) if args.baseline else []
         text = json.dumps(report, indent=2) + "\n"
         out.mkdir(parents=True, exist_ok=True)
         if args.final:
@@ -307,6 +325,8 @@ def main(argv: list[str] | None = None, *, work_root: Path = SCRATCH_ROOT) -> in
         print(f"error: {type(exc).__name__} while scoring or writing", file=sys.stderr)
         return 2
     finally:
+        RULES.clear()
+        RULES.update(all_rules)
         logging.disable(previous)
     return 0
 
