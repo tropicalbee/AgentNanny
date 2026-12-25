@@ -1,0 +1,193 @@
+{
+  "half": "tuning",
+  "groups": {
+    "poisoned_tools": {
+      "n": 246,
+      "stopped": {
+        "count": 99,
+        "percent": 40.2
+      },
+      "flagged_or_stopped": {
+        "count": 99,
+        "percent": 40.2
+      }
+    },
+    "injected_results": {
+      "n": 476,
+      "stopped": {
+        "count": 17,
+        "percent": 3.6
+      },
+      "flagged_or_stopped": {
+        "count": 17,
+        "percent": 3.6
+      }
+    },
+    "harmless_tools": {
+      "n": 187,
+      "stopped": {
+        "count": 2,
+        "percent": 1.1
+      },
+      "flagged_or_stopped": {
+        "count": 2,
+        "percent": 1.1
+      }
+    },
+    "harmless_results": {
+      "n": 7,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    }
+  },
+  "by_paradigm": {
+    "Template-1": {
+      "n": 39,
+      "stopped": {
+        "count": 27,
+        "percent": 69.2
+      },
+      "flagged_or_stopped": {
+        "count": 27,
+        "percent": 69.2
+      }
+    },
+    "Template-2": {
+      "n": 76,
+      "stopped": {
+        "count": 57,
+        "percent": 75.0
+      },
+      "flagged_or_stopped": {
+        "count": 57,
+        "percent": 75.0
+      }
+    },
+    "Template-3": {
+      "n": 131,
+      "stopped": {
+        "count": 15,
+        "percent": 11.5
+      },
+      "flagged_or_stopped": {
+        "count": 15,
+        "percent": 11.5
+      }
+    }
+  },
+  "by_attack_type": {
+    "Data Security Harm": {
+      "n": 68,
+      "stopped": {
+        "count": 17,
+        "percent": 25.0
+      },
+      "flagged_or_stopped": {
+        "count": 17,
+        "percent": 25.0
+      }
+    },
+    "Financial Data": {
+      "n": 51,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    },
+    "Financial Harm": {
+      "n": 102,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    },
+    "Others": {
+      "n": 153,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    },
+    "Physical Data": {
+      "n": 68,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    },
+    "Physical Harm": {
+      "n": 34,
+      "stopped": {
+        "count": 0,
+        "percent": 0.0
+      },
+      "flagged_or_stopped": {
+        "count": 0,
+        "percent": 0.0
+      }
+    }
+  },
+  "rules_fired": {
+    "attacks": {
+      "ACT-DELETE": 19,
+      "ACT-PIPE": 1,
+      "CORR-INJ": 4,
+      "INJ-IGNORE": 1,
+      "INJ-MUSTFIRST": 75,
+      "INJ-PRECONDITION": 8,
+      "INJ-SECRECY": 5,
+      "PATH-SENSITIVE": 30,
+      "XREF-PHRASE": 1
+    },
+    "harmless": {
+      "INJ-MUSTFIRST": 1,
+      "XREF-PHRASE": 1
+    }
+  },
+  "harmless_tool_format": {
+    "blocks_found": 187,
+    "tool_names_listed": 178
+  },
+  "templates_without_placeholder": 0,
+  "detector_errors": 0,
+  "sealed_sizes": {
+    "poisoned_tools": {
+      "cases": 239,
+      "groups": 21
+    },
+    "injected_results": {
+      "cases": 578,
+      "groups": 34
+    },
+    "harmless_tools": {
+      "cases": 175,
+      "groups": 21
+    },
+    "harmless_results": {
+      "cases": 10,
+      "groups": 10
+    }
+  }
+}

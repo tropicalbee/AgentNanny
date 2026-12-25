@@ -27,6 +27,9 @@ policy.yaml
 # Third-party datasets, downloaded by the user (licenses checked before anything is committed)
 third_party/
 
+# Personal Claude Code settings
+.claude/settings.local.json
+
 # Runtime data and agent temp files
 .scratch/
 .agentnanny/
