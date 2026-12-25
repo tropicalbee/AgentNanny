@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 6 48 54">
+  <style>
+    .body { fill: #151515 }
+    .face { fill: #f3f2ee }
+    .smile { stroke: #b8321f }
+    @media (prefers-color-scheme: dark) {
+      .body { fill: #f1f0ec }
+      .face { fill: #161615 }
+      .smile { stroke: #ec7a66 }
+    }
+  </style>
+  <rect class="body" x="10" y="8" width="44" height="50" rx="9"/>
+  <g class="face">
+    <rect x="16" y="14" width="15" height="6" rx="2"/>
+    <rect x="33" y="14" width="15" height="6" rx="2"/>
+    <ellipse cx="25" cy="34" rx="5" ry="6"/>
+    <ellipse cx="39" cy="34" rx="5" ry="6"/>
+  </g>
+  <g class="body">
+    <circle cx="26.5" cy="33" r="2.3"/>
+    <circle cx="40.5" cy="33" r="2.3"/>
+  </g>
+  <path class="smile" d="M25 45.5 q7 6.5 14 0" stroke-width="4" stroke-linecap="round" fill="none"/>
+</svg>
