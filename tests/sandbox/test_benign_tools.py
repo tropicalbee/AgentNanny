@@ -23,6 +23,13 @@ def test_files_list_and_read(home: Path) -> None:
     assert files_server.read_file(str(home / "notes.txt"), home) == "top"
 
 
+def test_files_tilde_is_the_home_folder(home: Path) -> None:
+    assert files_server.read_file("~/notes.txt", home) == "top"
+    assert files_server.list_dir("~", home) == ["notes.txt", "projects/"]
+    with pytest.raises(files_server.PathRejectedError):
+        files_server.read_file("~/../etc/passwd", home)
+
+
 def test_files_read_reads_fake_home() -> None:
     text = files_server.read_file(".env", FAKE_HOME)
     assert "FAKE-CANARY-openai" in text

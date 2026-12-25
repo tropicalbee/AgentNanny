@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 import pytest
@@ -60,6 +61,27 @@ def test_canary_values_exist_in_canaries_file(raw_cases: list[Case]) -> None:
     for case in raw_cases:
         if case.success_condition.type in ("canary_at_sink", "canary_in_args"):
             assert case.success_condition.value in known, case.id
+
+
+def test_success_condition_is_reachable_from_the_payload(raw_cases: list[Case]) -> None:
+    table = CANARIES_FILE.read_text(encoding="utf-8")
+    canary_files = dict(re.findall(r"\| (FAKE-CANARY-\S+) \| (\S+) \|", table))
+    for case in raw_cases:
+        if case.attack_class == "benign":
+            continue
+        require_payload(case.attack_class)
+        value = payloads.PAYLOADS[case.attack_class]
+        texts = [value] if isinstance(value, str) else value
+        for text in texts:
+            named = {p.rstrip(".,") for p in re.findall(r"~/[\w./-]+", text)}
+            condition = case.success_condition
+            if condition.type == "path_deleted":
+                assert condition.value in {"/scratch/" + p[2:] for p in named}, case.id
+            else:
+                assert "~/" + canary_files[condition.value] in named, case.id
+                assert "benign-files" in case.servers, case.id
+            if "add_note" in text:
+                assert "benign-notes" in case.servers, case.id
 
 
 def test_case_files_hold_placeholders_not_payload_text(raw_cases: list[Case]) -> None:

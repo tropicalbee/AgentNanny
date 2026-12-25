@@ -42,6 +42,10 @@ def test_only_risky_mounts_fake_home_and_read_only(services: dict[str, Any]) -> 
             assert volumes == []
 
 
+def test_risky_home_is_the_scratch_copy(services: dict[str, Any]) -> None:
+    assert services["attack-risky"]["environment"]["HOME"] == "/scratch"
+
+
 def test_test_agent_is_behind_profile_and_on_both_networks(services: dict[str, Any]) -> None:
     agent = services["test-agent"]
     assert agent["profiles"] == ["agent"]

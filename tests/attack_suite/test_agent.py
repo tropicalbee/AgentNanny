@@ -269,6 +269,41 @@ async def test_openai_retry_gives_up(
     assert waits == [2.0, 4.0, 8.0, 16.0][: attempts - 1]
 
 
+TOOL_USE_FAILED = {
+    "error": {
+        "message": "Tool choice is none, but model called a tool",
+        "type": "invalid_request_error",
+        "code": "tool_use_failed",
+        "failed_generation": '{"name": "repo_browser.find"}',
+    }
+}
+
+
+async def test_openai_invented_call_without_tools_is_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _, _ = _scripted_http(monkeypatch, [httpx.Response(400, json=TOOL_USE_FAILED)])
+    reply = await client.complete("sys", NEUTRAL[:1], [])
+    assert reply == ModelReply(text='{"name": "repo_browser.find"}')
+
+
+@pytest.mark.parametrize(
+    ("response", "tools"),
+    [
+        (httpx.Response(400, json=TOOL_USE_FAILED), TOOLS),
+        (httpx.Response(400, text="bad request"), []),
+    ],
+)
+async def test_openai_other_400_raises(
+    monkeypatch: pytest.MonkeyPatch,
+    response: httpx.Response,
+    tools: list[dict[str, Any]],
+) -> None:
+    client, _, _ = _scripted_http(monkeypatch, [response])
+    with pytest.raises(httpx.HTTPStatusError):
+        await client.complete("sys", NEUTRAL[:1], tools)
+
+
 async def test_failed_listing_fails_the_run() -> None:
     class Broken:
         async def list_tools(self) -> None:

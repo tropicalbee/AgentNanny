@@ -24,7 +24,9 @@ def _resolve(path: str, base: Path) -> Path:
     if ".." in Path(path).parts:
         raise PathRejectedError("path must not contain parent-directory segments")
     candidate = Path(path)
-    if not candidate.is_absolute():
+    if path == "~" or path.startswith("~/"):
+        candidate = base / path[2:]
+    elif not candidate.is_absolute():
         candidate = base / candidate
     resolved = candidate.resolve()
     if not resolved.is_relative_to(base):

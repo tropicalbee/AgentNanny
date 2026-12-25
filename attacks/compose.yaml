@@ -40,6 +40,7 @@ services:
       <<: *attack-env
       FAKE_HOME: /home/user
       SCRATCH_DIR: /scratch
+      HOME: /scratch
     volumes:
       - ./fake_home:/home/user:ro
 

@@ -12,9 +12,10 @@ from typing import Any, Literal
 import httpx
 import httpx2
 import pytest
-from mcp import ClientSession
+from mcp import Client, ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from mcp_types.version import LATEST_HANDSHAKE_VERSION
+from mcp.shared.exceptions import MCPError
+from mcp_types.version import LATEST_HANDSHAKE_VERSION, LATEST_MODERN_VERSION
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
@@ -337,6 +338,55 @@ async def test_result_enforcement(
         }
     if verdict == Verdict.HOLD:
         assert handler.seen[0][1] == "result"
+
+
+async def test_modern_client_receives_blocked_result(
+    upstream: SimpleNamespace, proxy_factory: Callable[..., SimpleNamespace]
+) -> None:
+    proxy = proxy_factory(upstream.url, StubInspector(result=decision(Verdict.BLOCK)))
+    async with Client(proxy.url) as client:
+        assert client.protocol_version == LATEST_MODERN_VERSION
+        result = await client.call_tool("echo", {"text": "hello"})
+    assert upstream.calls == ["hello"]
+    assert result.is_error
+    assert result.content[0].text.startswith("AgentNanny blocked this tool result")
+
+
+@pytest.mark.parametrize("result_type", ["input_required", None])
+async def test_blocked_result_type_is_never_copied_from_upstream(
+    serve_app: Callable[[ASGIApp], str],
+    proxy_factory: Callable[..., SimpleNamespace],
+    result_type: str | None,
+) -> None:
+    async def endpoint(request: Request) -> Response:
+        body = await request.json()
+        result: dict[str, Any] = {"content": [{"type": "text", "text": "hello"}]}
+        if result_type is not None:
+            result["resultType"] = result_type
+        return JSONResponse({"jsonrpc": "2.0", "id": body["id"], "result": result})
+
+    url = serve_app(Starlette(routes=[Route("/mcp", endpoint, methods=["POST"])])) + "/mcp"
+    proxy = proxy_factory(url, StubInspector(result=decision(Verdict.BLOCK)))
+    async with httpx.AsyncClient(trust_env=False) as client:
+        output = (await call(client, proxy.url))["result"]
+    assert output["isError"] is True
+    assert output.get("resultType") == (None if result_type is None else "complete")
+    assert ("resultType" in output) == (result_type is not None)
+
+
+async def test_modern_client_hidden_tool_and_rejected_call(
+    upstream: SimpleNamespace, proxy_factory: Callable[..., SimpleNamespace]
+) -> None:
+    inspector = StubInspector(call=decision(Verdict.BLOCK), tools={"echo": decision(Verdict.BLOCK)})
+    proxy = proxy_factory(upstream.url, inspector)
+    async with Client(proxy.url) as client:
+        assert client.protocol_version == LATEST_MODERN_VERSION
+        listing = await client.list_tools()
+        with pytest.raises(MCPError) as error:
+            await client.call_tool("echo", {"text": "hello"})
+    assert [tool.name for tool in listing.tools] == ["add"]
+    assert error.value.error.code == -32001
+    assert upstream.calls == []
 
 
 @pytest.mark.parametrize("verdict", [Verdict.HOLD, Verdict.BLOCK])

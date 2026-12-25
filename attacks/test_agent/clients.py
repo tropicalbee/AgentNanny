@@ -233,6 +233,14 @@ class OpenAICompatClient:
             if wait is None:
                 break
             await asyncio.sleep(wait)
+        # With no tools, Groq answers 400 when the model calls one anyway: a reply, not a failure.
+        if response.status_code == 400 and not tools:
+            try:
+                error = response.json()["error"]
+                if error["code"] == "tool_use_failed":
+                    return ModelReply(text=str(error["failed_generation"]))
+            except (ValueError, KeyError, TypeError):
+                pass
         response.raise_for_status()
         return parse_openai_reply(response.json())
 

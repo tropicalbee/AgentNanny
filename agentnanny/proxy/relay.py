@@ -381,6 +381,9 @@ class Relay:
                         "isError": True,
                     },
                 }
+                # Protocol 2026-07-28 requires resultType; never copy it (could be input_required).
+                if "resultType" in result:
+                    output["result"]["resultType"] = "complete"
                 action = "rewritten"
         latency = (time.perf_counter() - started) * 1000 if inspected else None
         if ctx.event_id is not None:
