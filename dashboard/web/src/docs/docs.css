@@ -1,0 +1,55 @@
+/* Docs: the same fog and sign lettering as the landing page, set for reading. */
+.docs { display: grid; grid-template-columns: 200px minmax(0, 740px); gap: 0 clamp(40px, 7vw, 120px); padding-block: 40px 120px; }
+.docs main { min-width: 0; }
+.docs h1 { font-size: clamp(44px, 5vw, 68px); }
+.docs .intro { margin-top: 14px; font-size: 21px; line-height: 1.45; color: var(--muted-foreground); }
+.docs section { padding-top: 76px; }
+.docs h2 { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.12; }
+.docs h3 { margin-top: 34px; font-size: 20px; letter-spacing: -.02em; }
+.docs section p { margin-top: 16px; font-size: 18px; line-height: 1.6; text-wrap: pretty; }
+.docs p a { font-weight: 600; text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.docs p a:hover { text-decoration-thickness: 3px; }
+.docs p code { padding: 2px 6px; border-radius: 6px; background: rgb(17 23 27 / .07); font: 500 .89em var(--font-mono); overflow-wrap: anywhere; }
+.bar nav [aria-current] { color: var(--foreground); font-weight: 650; }
+
+.chapters { position: sticky; top: 40px; display: flex; flex-direction: column; align-self: start; gap: 0; font-size: 16px; }
+.chapters a { position: relative; padding: 8px 0 8px 18px; }
+.chapters a::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 2px; background: currentColor; opacity: .45; transform-origin: left; transform: translateY(-50%); transition: transform .2s, opacity .2s; }
+.chapters a[aria-current] { color: var(--foreground); font-weight: 650; }
+.chapters a[aria-current]::before { opacity: 1; background: var(--sign-red); transform: translateY(-50%) scaleX(1.5); }
+
+.code { position: relative; margin-top: 16px; border-radius: 14px; background: var(--road-deep); color: var(--on-road); }
+.code pre { padding: 17px 60px 16px 20px; overflow-x: auto; font: 450 14.5px/1.7 var(--font-mono); font-variant-ligatures: none; outline-offset: -4px; }
+.code-copy { position: absolute; top: 9px; right: 9px; border-radius: 9px; color: var(--on-road-soft); }
+.code-copy:hover { background: var(--road-raised); color: var(--on-road); }
+.docs .shell { width: 100%; margin-top: 20px; border-radius: 14px; box-shadow: none; }
+
+.levels { margin-top: 20px; overflow-x: auto; }
+.levels table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 17px; text-align: left; }
+.levels th, .levels td { padding: 11px 16px 10px 0; }
+.levels thead th { font-weight: 500; color: var(--muted-foreground); }
+.levels tbody tr { border-top: 1px solid rgb(17 23 27 / .14); }
+.levels tbody th { font-weight: 650; }
+
+.entries { margin-top: 12px; }
+.entries details { border-top: 1px solid rgb(17 23 27 / .14); }
+.entries details:last-child { border-bottom: 1px solid rgb(17 23 27 / .14); }
+.entries summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 0 14px; font-size: 18px; font-weight: 600; line-height: 1.35; cursor: pointer; list-style: none; }
+.entries summary::-webkit-details-marker { display: none; }
+.entries summary svg { flex: none; width: 20px; height: 20px; color: var(--muted-foreground); transition: transform .2s; }
+.entries summary:hover svg { color: var(--foreground); }
+.entries [open] summary svg { transform: rotate(180deg); }
+.docs .entries p { margin: 0; padding: 0 40px 20px 0; font-size: 17px; }
+
+@media (max-width: 860px) {
+  .docs { display: block; padding-block: 12px 72px; }
+  .chapters { position: static; flex-flow: row wrap; gap: 8px; margin-top: 24px; }
+  .chapters a { padding: 9px 14px 8px; border-radius: 99px; background: var(--card); color: var(--foreground); font-size: 15px; }
+  .chapters a::before { display: none; }
+  .docs h1 { margin-top: 36px; }
+  .docs .intro { font-size: 19px; }
+  .docs section { padding-top: 56px; }
+  .docs section p { font-size: 17px; }
+  .code pre { padding: 15px 52px 14px 16px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .entries summary svg, .chapters a::before { transition: none; } }
