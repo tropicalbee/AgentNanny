@@ -19,7 +19,8 @@ export function Traffic({ summary, size, onSize, onMetric }: {
       <section className="slab detail" aria-label={measures[measure]}>
         <header className="detail-head">
           <p><span className="total tabular">{shown?.counts[measure].toLocaleString() ?? "–"}</span><br />
-            <span className="soft">{measures[measure]}. {shown && (busiest(shown.series, measure, size) || "Nothing in this time")}</span></p>
+            <span className="soft">{measures[measure]}. {shown && (busiest(shown.series, measure, size) || "Nothing in this time")}
+              {measure === "messages" && <><br /><b className="blue">Blue</b> is checked, <b className="red">red</b> is blocked</>}</span></p>
           {measure !== "judge_calls" && <button type="button" className="quiet" onClick={() => onMetric(measure)}>
             {measure === "pending_approvals" ? "Open approvals" : "Open in audit log"}</button>}
         </header>

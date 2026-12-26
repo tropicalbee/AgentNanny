@@ -22,7 +22,7 @@ export const fixes: readonly (readonly [group: string, entries: readonly Entry[]
     ["403 “Origin not allowed”", <>The client is a web page from another address. Add it to <code>allowed_origins</code> if you trust it.</>],
   ]],
   ["While using it", [
-    ["A tool is missing in my client", <>AgentNanny hid it, because its definition looked dangerous or changed after you used it. Open Evidence on the dashboard to see what matched. If you are sure the tool is safe, re-allow it under Tools and reconnect the client.</>],
+    ["A tool is missing in my client", <>AgentNanny hid it, because its definition looked dangerous or changed after you used it. Open Evidence on the dashboard to see what matched. If you are sure the tool is safe, open it under Tools, choose “Allow new version” and reconnect the client.</>],
     ["A call hangs for a minute, then fails", <>It is waiting for your approval. The first call to a new tool is held, and no answer within 60 seconds means no. Run <code>agentnanny pending</code>, then <code>agentnanny approve &lt;id&gt;</code>. To get more time, raise <code>approval_timeout_s</code>.</>],
     ["Nothing is ever held or blocked", <>Look for <code>mode: monitor</code> or <code>mode: off</code> in <code>policy.yaml</code>, at the top and under the server. Also check that the client uses the AgentNanny address and not the server’s own.</>],
     ["A harmless tool is stopped", <>Run <code>agentnanny try --as description "the tool description"</code> to see which rule matched. If you trust the server, raise its <code>trust</code> in <code>policy.yaml</code>. Critical findings are always blocked.</>],
@@ -30,6 +30,7 @@ export const fixes: readonly (readonly [group: string, entries: readonly Entry[]
   ["Dashboard and AI judge", [
     ["“Dashboard build is missing”", <>Build it once: run <code>npm ci</code> and <code>npm run build</code> in <code>dashboard/web</code>.</>],
     ["The dashboard is empty", <>It shows traffic only after a client has used AgentNanny. Start it from the folder that holds <code>agentnanny.yaml</code>.</>],
+    ["Try it says it needs two files", <>Copy <code>agentnanny.example.yaml</code> to <code>agentnanny.yaml</code> and <code>policy.example.yaml</code> to <code>policy.yaml</code>, in the folder you start the dashboard from.</>],
     ["Alerts say “judge unavailable”", <>The provider can’t be reached, the key is wrong, or you hit a rate limit. The rules keep working. On a free plan, set <code>requests_per_minute</code> and <code>tokens_per_minute</code> to your plan’s limits.</>],
     ["Alerts say “invalid judge output”", <>The model didn’t answer in the required format. Try another model. If the provider rejects JSON mode, set <code>json_mode: false</code>.</>],
   ]],
@@ -44,6 +45,7 @@ export const questions: readonly Entry[] = [
   ["What happens if a check fails?", <>Calls and results are held for you, and tool lists are shown with an alert.</>],
   ["Does it watch my agent’s own shell and files?", <>No. It sees everything that goes through MCP. An agent’s built-in tools don’t.</>],
   ["Can I try it without blocking anything?", <>Yes. Set <code>mode: monitor</code> in <code>policy.yaml</code>. AgentNanny then only writes down what it would do.</>],
+  ["Can someone else open my dashboard?", <>No. It runs on your computer and only your computer can reach it. This website has no connection to it.</>],
   ["Where is my data kept?", <>In one SQLite file on your machine, <code>.agentnanny/agentnanny.db</code>. Secrets are removed before anything is written.</>],
   ["Is it free?", <>Yes. It is open source under the Apache 2.0 license.</>],
 ]

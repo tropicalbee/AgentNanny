@@ -3,6 +3,10 @@ import { Check, ChevronDown, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { fixes, questions } from "@/docs/help"
 import { Commands, Footer } from "@/landing/Ending"
+import approval from "@/docs/approval.webp"
+import evidence from "@/docs/evidence.webp"
+import changed from "@/docs/rug-pull-diff.webp"
+import traffic from "@/docs/traffic.webp"
 import { guide, repo } from "@/landing/links"
 import { useKeepPlace } from "@/landing/place"
 
@@ -24,6 +28,10 @@ function Code({ children }: { children: string }) {
       {copied ? <Check /> : <Copy />}
     </Button>
   </div>
+}
+
+function Picture({ src, alt, children }: { src: string; alt: string; children: ReactNode }) {
+  return <figure className="picture"><img src={src} alt={alt} width={1496} height={688} loading="lazy" /><figcaption>{children}</figcaption></figure>
 }
 
 function Chapter({ id, children }: { id: (typeof chapters)[number][0]; children: ReactNode }) {
@@ -85,12 +93,28 @@ export function Docs() {
           <p>The first call to a new tool waits for you. You have 60 seconds, and no answer means no.</p>
           <Code>{"agentnanny pending\nagentnanny approve <id>\nagentnanny deny <id>"}</Code>
           <p>You can also decide on the dashboard.</p>
+          <Picture src={approval} alt="The dashboard asks whether delete_path may run. It shows the path, a countdown, and the buttons Deny and Allow once.">A held call. The ring shows the time you have left.</Picture>
         </Chapter>
 
         <Chapter id="dashboard">
-          <p>The dashboard shows what was caught, quotes the words that matched, and lets you approve or deny. Building it needs Node.js.</p>
+          <p>The dashboard shows what was caught, marks the words that matched, and lets you allow or deny. Building it needs Node.js.</p>
           <Code>{"cd dashboard/web\nnpm ci\nnpm run build\ncd ../..\npython -m dashboard"}</Code>
           <p>Then open <code>http://127.0.0.1:8601</code>. Only your own machine can reach it.</p>
+          <Picture src={evidence} alt="The Evidence page: traffic as light behind dark glass, a list of caught messages, and two calls waiting for approval.">Evidence, the first page. Brighter light means more messages, and red means something was blocked. Click anything to open it.</Picture>
+          <div className="levels pages"><table>
+            <thead><tr><th>Page</th><th>What it is for</th></tr></thead>
+            <tbody>
+              <tr><th>Evidence</th><td>Today’s traffic, what was caught, and the calls waiting for you</td></tr>
+              <tr><th>Approvals</th><td>Deny a held call or allow it once, and see earlier decisions</td></tr>
+              <tr><th>Tools</th><td>Every tool. If one changed, compare the old and new text</td></tr>
+              <tr><th>Audit log</th><td>Every message, with filters</td></tr>
+              <tr><th>Traffic</th><td>Messages over an hour, a day or a week</td></tr>
+              <tr><th>Try it</th><td>Paste a text and see whether it would pass, wait or be blocked</td></tr>
+            </tbody>
+          </table></div>
+          <Picture src={changed} alt="The Tools page: the text of get_time that was approved, and below it what it says now, with the new words marked in red.">A tool that changed after you approved it. The new words are marked.</Picture>
+          <Picture src={traffic} alt="The Traffic page: one bar per hour, blue for checked messages and red for blocked ones.">Traffic over a day. Blue is checked, red is blocked.</Picture>
+          <p>These pictures show sample data.</p>
         </Chapter>
 
         <Chapter id="policy">

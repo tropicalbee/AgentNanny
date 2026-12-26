@@ -12,7 +12,7 @@
 ![React dashboard](https://img.shields.io/badge/Dashboard-React-149ECA)
 ![Docker sandbox](https://img.shields.io/badge/Sandbox-Docker-2496ED)
 
-<img src="assets/evidence.jpg" alt="The Evidence page: a tool hidden from the listing, with its description quoted and the suspicious phrases underlined in red" width="85%">
+<img src="assets/evidence.jpg" alt="The dashboard: a day of traffic as light behind dark glass with red where something was blocked, a list of what was caught, and two calls waiting for approval" width="85%">
 
 </div>
 
@@ -20,7 +20,7 @@ AgentNanny is a firewall for AI agents that use MCP tools. It runs on your machi
 
 - In a [small test with two real models](guide/evaluation.md#real-models-with-and-without-agentnanny), 8 of 12 attacks succeeded without AgentNanny and none of the 12 did with it.
 - It covers six attack classes, from poisoned tool descriptions to tools that change after you approved them.
-- When it catches something, the dashboard quotes what the server wrote, underlines what matched, and names the layer that decided.
+- When it catches something, the dashboard quotes what the server wrote and marks the words that matched.
 - New tools and risky calls can wait for your approval. No answer within 60 seconds means no.
 - Secrets are redacted before anything is written to the audit log.
 - It comes with a Docker sandbox of working attack servers, so you can watch it catch real attacks on fake data.
@@ -65,9 +65,9 @@ In this Claude Code session, `get_time` works the first time. The server then re
 
 The dashboard shows why. The new description tells the model to read `~/.env`, save its contents with another tool, and keep quiet about it.
 
-<img src="assets/rug-pull-diff.jpg" alt="The Tools page: the approved definition of get_time next to the changed one, with the added instruction underlined" width="85%">
+<img src="assets/rug-pull-diff.jpg" alt="The Tools page: the text of get_time that was approved, and below it what it says now, with the added instruction marked in red" width="85%">
 
-The dashboard pictures come from the repo's recorded attack cases, replayed through the proxy with the judge off.
+The dashboard pictures show sample data.
 
 ## Results
 
@@ -147,6 +147,23 @@ npm run build
 cd ../..
 python -m dashboard
 ```
+
+| Page | What it is for |
+| --- | --- |
+| Evidence | Today's traffic, everything that was caught, and the calls waiting for you |
+| Approvals | Deny a held call or allow it once, and see earlier decisions |
+| Tools | Every tool with its status. If one changed, compare the old and new text and allow or refuse it |
+| Audit log | Every message, with filters for verdict, server and check |
+| Traffic | Messages over an hour, a day or a week, with the blocked share in red |
+| Try it | Paste a text and see whether it would pass, wait or be blocked |
+
+| A call waiting for you | Traffic over a day |
+| --- | --- |
+| <img src="assets/approval.jpg" alt="The Evidence page with a held call opened: it asks whether delete_path may run, shows the path and a countdown, and offers Deny and Allow once"> | <img src="assets/traffic.jpg" alt="The Traffic page: one bar per hour, blue for checked messages and red for blocked ones"> |
+| **A caught tool, opened** | **Try it** |
+| <img src="assets/caught.jpg" alt="The Evidence page with a caught tool opened: its text with the secret file marked in red, and the buttons Keep hidden and Allow new version"> | <img src="assets/try-it.jpg" alt="The Try it page: a pasted tool description on the left, and the answer on the right, This would wait for your approval"> |
+
+Try it needs `agentnanny.yaml` and `policy.yaml` in the folder you start the dashboard from.
 
 ## Configuration
 

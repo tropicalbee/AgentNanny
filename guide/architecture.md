@@ -80,7 +80,9 @@ What a verdict does depends on where it happens. The [README](../README.md#how-i
 
 ## What is stored
 
-Everything is in one SQLite file, `.agentnanny/agentnanny.db` by default: the audit log, approvals, tool fingerprints and cached judge answers. Secrets and auth headers are removed before anything is written. The dashboard reads the same file.
+Everything is in one SQLite file, `.agentnanny/agentnanny.db` by default: the audit log, approvals, tool fingerprints and cached judge answers. Secrets and auth headers are removed before anything is written.
+
+The dashboard reads the same file. It writes only two things: your decisions about held calls, and the tool versions you allow. It listens on `127.0.0.1`, so only your own machine can open it. Texts you check on the Try it page are kept apart, in `try.db` next to the main file.
 
 ## What is not checked
 

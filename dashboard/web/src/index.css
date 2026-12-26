@@ -302,6 +302,8 @@ div.catch:hover { background: none; }
 .older:disabled:hover { background: none; color: var(--muted-foreground); }
 
 .total { font-size: 40px; font-weight: 600; line-height: 1.1; letter-spacing: -.045em; }
+.detail-head .blue { color: #8fc0cd; }
+.detail-head .red { color: #ff7c68; }
 .frame .detail > .graph { max-height: none; }
 .measures { gap: 0; padding: 10px 8px; }
 .measure { flex: 1; grid-template-columns: minmax(0, 1fr) auto; height: auto; max-height: 84px; }

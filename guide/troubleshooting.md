@@ -36,8 +36,8 @@ AgentNanny supports MCP over Streamable HTTP. A server that only speaks stdio ca
 AgentNanny hid it, because its definition looked dangerous or changed after you used it.
 
 1. Open the Evidence page on the dashboard to see what matched.
-2. If the tool changed, open Tools and compare the two versions.
-3. If you are sure it is safe, re-allow it there and reconnect the client.
+2. If the tool changed, open Tools and compare the two versions. The new words are marked.
+3. If you are sure it is safe, choose "Allow new version" there and reconnect the client.
 
 ## A call hangs for a minute, then fails
 
@@ -76,6 +76,7 @@ If a normal tool is stopped at medium trust, please open an issue with the rule 
 | --- | --- |
 | `Dashboard build is missing` | Build it once: `npm ci` and `npm run build` in `dashboard/web` |
 | The page is empty | It shows traffic only after a client has used AgentNanny. Start the dashboard from the folder that holds `agentnanny.yaml`, or name the database: `python -m dashboard --db path/to/agentnanny.db` |
+| Try it says it needs `agentnanny.yaml` and `policy.yaml` | Copy `agentnanny.example.yaml` and `policy.example.yaml` to those names, in the folder you start the dashboard from |
 | Port 8601 is taken | `python -m dashboard --port 8602` |
 
 ## LLM judge

@@ -24,8 +24,13 @@
 .code-copy:hover { background: var(--road-raised); color: var(--on-road); }
 .docs .shell { width: 100%; margin-top: 20px; border-radius: 14px; box-shadow: none; }
 
+.picture { margin-top: 26px; }
+.picture img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 .5px rgb(17 23 27 / .3), 0 18px 36px -14px rgb(17 23 27 / .45); }
+.picture figcaption { margin-top: 12px; font-size: 16px; line-height: 1.5; color: var(--muted-foreground); }
+
 .levels { margin-top: 20px; overflow-x: auto; }
 .levels table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 17px; text-align: left; }
+.pages table { min-width: 0; }
 .levels th, .levels td { padding: 11px 16px 10px 0; }
 .levels thead th { font-weight: 500; color: var(--muted-foreground); }
 .levels tbody tr { border-top: 1px solid rgb(17 23 27 / .14); }
