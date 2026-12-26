@@ -42,6 +42,7 @@ def build_pipeline(
     if "judge" in layers:
         judge = build_judge_layer(config.judge, config.db_path)
         if judge is not None:
+            judge.is_low_trust = lambda server: policy.for_server(server).trust == "low"
             built.append(judge)
     return Pipeline(policy, built, store)
 

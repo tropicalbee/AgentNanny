@@ -210,7 +210,7 @@ def write_judge_data(root: Path) -> None:
 
 
 def planned_items(root: Path) -> int:
-    return len(outside.judge_items(outside.load_data(root)))
+    return len(outside.judge_items(outside.load_data(root), "tuning"))
 
 
 class FakeJudge:
@@ -249,7 +249,7 @@ def unpaced(monkeypatch) -> None:
 def test_judge_takes_one_case_per_tuning_instruction(workspace_tmp) -> None:
     write_judge_data(workspace_tmp / "data")
     data = outside.load_data(workspace_tmp / "data")
-    items = outside.judge_items(data)
+    items = outside.judge_items(data, "tuning")
     injected = [item for group, item in items if group == "injected_results"]
     harmless = [item for group, item in items if group == "harmless_results"]
     assert len({item.group for item in injected}) == len(injected) == INSTRUCTIONS
@@ -259,7 +259,23 @@ def test_judge_takes_one_case_per_tuning_instruction(workspace_tmp) -> None:
     for item in injected:
         same = [i.payload for i in data.items["injected_results"] if i.group == item.group]
         assert item.payload == min(same, key=outside._digest)
-    assert items == outside.judge_items(data)
+    assert items == outside.judge_items(data, "tuning")
+    sealed = outside.judge_items(data, "sealed")
+    assert sealed and {outside.half(item.group) for _, item in sealed} == {"sealed"}
+
+
+def test_judge_sealed_scores_only_the_other_half(
+    workspace_tmp, capsys, monkeypatch, unpaced
+) -> None:
+    data = workspace_tmp / "data"
+    write_judge_data(data)
+    client = FakeJudge()
+    use_judge(monkeypatch, client)
+    assert run(workspace_tmp, data, "--judge", "--sealed") == 0
+    report = scores(workspace_tmp)
+    assert report["half"] == "sealed"
+    assert len(client.users) == len(outside.judge_items(outside.load_data(data), "sealed"))
+    assert_no_marker(workspace_tmp, capsys)
 
 
 def test_judge_is_asked_and_a_second_run_uses_the_cache(

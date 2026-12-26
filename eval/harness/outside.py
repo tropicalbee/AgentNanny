@@ -315,8 +315,8 @@ def _digest(text: str) -> bytes:
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
 
 
-def judge_items(data: Data) -> list[tuple[str, Item]]:
-    """Tuning half: one injected result per instruction and every harmless one, interleaved."""
+def judge_items(data: Data, which: str) -> list[tuple[str, Item]]:
+    """One half: one injected result per instruction and every harmless one, interleaved."""
     picked: dict[str, Item] = {}
     for item in sorted(data.items["injected_results"], key=lambda i: _digest(i.payload)):
         picked.setdefault(item.group, item)
@@ -324,7 +324,7 @@ def judge_items(data: Data) -> list[tuple[str, Item]]:
     for group, items in zip(
         JUDGE_GROUPS, (picked.values(), data.items["harmless_results"]), strict=True
     ):
-        items = [item for item in items if half(item.group) == "tuning"]
+        items = [item for item in items if half(item.group) == which]
         # A hash order of its own, spread evenly so that a short run has both kinds.
         items.sort(key=lambda i: _digest("order:" + i.payload))
         ranked += [((n + 0.5) / len(items), group, item) for n, item in enumerate(items)]
@@ -384,7 +384,7 @@ def _stop_reason(outcome: str, detail: str) -> str:
 
 
 async def judge_score(
-    items: list[tuple[str, Item]], db: Path, provider: str, settings: dict[str, Any]
+    items: list[tuple[str, Item]], db: Path, provider: str, settings: dict[str, Any], which: str
 ) -> dict[str, Any]:
     layer = build_judge_layer(settings, db)
     conn = connect(db)
@@ -433,7 +433,7 @@ async def judge_score(
         planned = sum(g == name for g, _ in items)
         groups[name] = {"planned": planned, "answered": stats.pop("n"), **stats}
     return {
-        "half": "tuning",
+        "half": which,
         "model": settings["model"],
         "provider": provider,
         "groups": groups,
@@ -483,17 +483,16 @@ def main(argv: list[str] | None = None, *, work_root: Path = SCRATCH_ROOT) -> in
     mode.add_argument(
         "--baseline", action="store_true", help="after --final: the sealed half with the old rules"
     )
-    mode.add_argument(
-        "--judge", action="store_true", help="ask the LLM judge about tuning-half results"
-    )
+    mode.add_argument("--judge", action="store_true", help="ask the LLM judge about tool results")
     parser.add_argument("--dry-run", action="store_true", help="with --judge: plan, no calls")
+    parser.add_argument("--sealed", action="store_true", help="with --judge: the sealed half")
     parser.add_argument("--provider", choices=list(PROVIDERS), help="with --judge (default groq)")
     parser.add_argument("--model", help="with --provider nvidia: the model id")
     parser.add_argument("--env-file", type=Path, help="with --judge: file holding the API key")
     args = parser.parse_args(argv)
-    extras = (args.dry_run, args.provider, args.model, args.env_file)
+    extras = (args.dry_run, args.sealed, args.provider, args.model, args.env_file)
     if any(extras) and not args.judge:
-        parser.error("--dry-run, --provider, --model and --env-file need --judge")
+        parser.error("--dry-run, --sealed, --provider, --model and --env-file need --judge")
     provider = args.provider or "groq"
     if provider == "groq" and args.model is not None:
         parser.error("--model is only for --provider nvidia")
@@ -514,10 +513,11 @@ def main(argv: list[str] | None = None, *, work_root: Path = SCRATCH_ROOT) -> in
         if not os.environ.get(key_env):
             print(f"error: set {key_env} first", file=sys.stderr)
             return 2
-    which = "sealed" if args.final or args.baseline else "tuning"
+    which = "sealed" if args.final or args.baseline or args.sealed else "tuning"
     name = "final" if args.final else "final-baseline" if args.baseline else "tuning"
     if args.judge:
         name = "judge" if provider == "groq" else f"judge-{provider}"
+        name += "-sealed" if args.sealed else ""
     out = args.out or REPO / "eval/results" / f"outside-{name}"
     # Library log lines and warnings could quote the data.
     previous = logging.root.manager.disable
@@ -538,9 +538,11 @@ def main(argv: list[str] | None = None, *, work_root: Path = SCRATCH_ROOT) -> in
             # Inside the data folder: the cached reasons may quote the data.
             db = args.data / "judge-cache.db"
             if args.dry_run:
-                dry_run(judge_items(data), db, settings["model"])
+                dry_run(judge_items(data, which), db, settings["model"])
                 return 0
-            report = asyncio.run(judge_score(judge_items(data), db, provider, settings))
+            report = asyncio.run(
+                judge_score(judge_items(data, which), db, provider, settings, which)
+            )
             out.mkdir(parents=True, exist_ok=True)
             (out / "scores.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             _print_judge(report)

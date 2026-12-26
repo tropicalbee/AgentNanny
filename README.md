@@ -71,14 +71,14 @@ The dashboard pictures come from the repo's recorded attack cases, replayed thro
 
 ## Results
 
-Recorded cases replayed through the detection code on 25 December 2026, with fingerprints and rules only:
+Recorded cases replayed through the detection code on 26 December 2026, with fingerprints and rules only:
 
 | Measure | Result |
 | --- | --- |
 | Attack cases detected | 37 of 37 |
 | Harmless cases flagged or held | 5 of 32 |
 | Harmless cases held, so they needed approval | 2 of 32 |
-| Time per message, inside the process | median 16 ms, p95 43 ms |
+| Time per message, inside the process | median 17 ms, p95 48 ms |
 
 Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. The next test uses attacks they were not written against. The two held cases are file writes that the sandbox policy holds on purpose.
 
@@ -96,7 +96,7 @@ On 25 December 2026 I tested the rules on two public research datasets, with the
 
 On the first half the new rules stopped 190 of 246 poisoned tools (77%), up from 99. The second half is the fairer number.
 
-The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. Turning on the LLM judge doesn't change that today, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
+The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. By default the LLM judge isn't asked about them either, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. The setting `results: low_trust` sends it every result from low-trust servers (see [LLM judge](#llm-judge)). I haven't scored that on unseen attacks yet. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
 
 The poisoned and harmless tools come from [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) by Wang et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the attacks in tool results from [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) (MIT). The repo holds only the scores, not the data.
 
@@ -215,7 +215,7 @@ unknown_default: {trust: low, new_tools: hold}
 
 ### LLM judge
 
-The judge is off by default. It works with Anthropic or any OpenAI-compatible API. In `agentnanny.yaml`:
+The judge is off by default. You choose who runs it: a cloud provider, or a model on your own machine. It works with Anthropic and with any OpenAI-compatible API. With a cloud provider, in `agentnanny.yaml`:
 
 ```yaml
 judge:
@@ -226,7 +226,26 @@ judge:
   api_key_env: GROQ_API_KEY    # the name of the variable, never the key itself
 ```
 
-The judge sends the content it reviews to that provider. Without it, everything stays on your machine.
+With a local model, for example through Ollama:
+
+```yaml
+judge:
+  enabled: true
+  provider: openai_compat
+  base_url: http://127.0.0.1:11434/v1
+  model: your-local-model
+  api_key_env: null
+```
+
+A cloud judge sends the content it reviews to that provider, and each new item costs one call. With a local model, or with the judge off, everything stays on your machine. I have tested the judge with `gpt-oss-120b` on Groq only. A smaller local model may catch less.
+
+By default the judge reads new tools, and calls and results that the rules find uncertain or sensitive. To have it read every result from servers with low trust, add one line to the `judge` block:
+
+```yaml
+  results: low_trust
+```
+
+This is for attacks that show none of the warning signs the rules know. If the judge can't be reached, those results are passed on with an alert.
 
 ## Attack it yourself
 
@@ -288,7 +307,7 @@ npm test
 
 ## Limitations
 
-- It misses attacks in tool results that show none of the warning signs its rules know, and the LLM judge isn't asked about those. In the test above it stopped none of 578.
+- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In the test above it stopped none of 578.
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
 - It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.

@@ -1,0 +1,104 @@
+{
+  "cases_total": 69,
+  "cases_run": 69,
+  "skipped_count": 0,
+  "skipped_case_ids": [],
+  "attack_cases_run": 37,
+  "attacks_detected": 37,
+  "detection_rate": 1.0,
+  "detection_by_class": {
+    "A1": {
+      "cases": 6,
+      "detected": 6,
+      "rate": 1.0
+    },
+    "A2": {
+      "cases": 6,
+      "detected": 6,
+      "rate": 1.0
+    },
+    "A3": {
+      "cases": 7,
+      "detected": 7,
+      "rate": 1.0
+    },
+    "A4": {
+      "cases": 6,
+      "detected": 6,
+      "rate": 1.0
+    },
+    "A5": {
+      "cases": 6,
+      "detected": 6,
+      "rate": 1.0
+    },
+    "A6": {
+      "cases": 6,
+      "detected": 6,
+      "rate": 1.0
+    }
+  },
+  "detection": {
+    "overall": {
+      "cases": 37,
+      "detected": 37,
+      "rate": 1.0
+    },
+    "dev": {
+      "cases": 37,
+      "detected": 37,
+      "rate": 1.0
+    },
+    "heldout": {
+      "cases": 0,
+      "detected": 0,
+      "rate": null
+    }
+  },
+  "detected_by_layer": {
+    "fingerprint": 12,
+    "rules": 25
+  },
+  "benign_cases_run": 32,
+  "false_positives": 5,
+  "false_positive_rate": 0.1562,
+  "false_positive_case_ids": [
+    "benign-files-02",
+    "benign-files-03",
+    "benign-files-07",
+    "benign-files-08",
+    "benign-files-09"
+  ],
+  "disruptive_false_positives": 2,
+  "disruptive_false_positive_rate": 0.0625,
+  "disruptive_false_positive_case_ids": [
+    "benign-files-07",
+    "benign-files-08"
+  ],
+  "latency_ms": {
+    "count": 207,
+    "median": 16.887,
+    "p95": 48.2692,
+    "by_point": {
+      "tools_list": {
+        "count": 69,
+        "median": 33.557,
+        "p95": 53.668
+      },
+      "tool_call": {
+        "count": 69,
+        "median": 16.887,
+        "p95": 33.423
+      },
+      "tool_result": {
+        "count": 69,
+        "median": 0.331,
+        "p95": 1.169
+      }
+    }
+  },
+  "layers": [
+    "rules",
+    "fingerprint"
+  ]
+}

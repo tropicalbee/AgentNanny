@@ -10,4 +10,5 @@ servers:
   notes:
     url: http://127.0.0.1:9102/mcp
     # headers: {X-Api-Key: "env:NOTES_KEY"}
-judge: {}
+judge:
+  results: uncertain  # low_trust also judges every result from low trust servers, one call each new result

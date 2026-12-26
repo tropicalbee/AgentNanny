@@ -20,6 +20,7 @@ class JudgeSettings(BaseModel):
     model: str | None = None
     api_key_env: str | None = None
     json_mode: bool = True
+    results: Literal["uncertain", "low_trust"] = "uncertain"
     timeout_s: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     deadline_s: float = Field(default=20.0, gt=0, allow_inf_nan=False)
     max_retries: int = Field(default=2, ge=0, strict=True)

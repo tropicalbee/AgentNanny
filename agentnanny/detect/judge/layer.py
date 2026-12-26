@@ -95,6 +95,9 @@ class JudgeLayer:
             raise ValueError("judge.model is required")
         self._client = client
         self._model = settings.model
+        self._all_low_trust_results = settings.results == "low_trust"
+        # Set by wiring from the policy; until then no server counts as low trust.
+        self.is_low_trust: Callable[[str], bool] = lambda server: False
         self._store = JudgeStore(db_path)
         self._clock = clock
         self._resilience = JudgeResilience(
@@ -243,7 +246,9 @@ class JudgeLayer:
     async def on_tool_result(
         self, ctx: CallContext, call_params: dict[str, Any], result: dict[str, Any], prior: Decision
     ) -> Decision:
-        if not _should_judge(prior):
+        if not (
+            _should_judge(prior) or (self._all_low_trust_results and self.is_low_trust(ctx.server))
+        ):
             return prior
         content = _dump(result)
         return await self._judge(
