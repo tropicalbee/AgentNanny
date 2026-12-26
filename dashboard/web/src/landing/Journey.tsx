@@ -4,6 +4,7 @@ import { ease, mix, ramp, shown, useView, type View } from "@/landing/camera"
 import { tricks } from "@/landing/content"
 import { Scene } from "@/landing/Scene"
 import road from "@/landing/road.webp"
+import sign from "@/landing/sign.webp"
 
 // The opening: through the barrier and past six road signs. Everything moves with transforms and opacity only.
 const LENGTH = 722
@@ -32,9 +33,9 @@ function Sign({ t, index, view, title, text }: {
   const opacity = useTransform(scale, (s) => ramp(s, 0.52, 0.76) * (1 - ramp(s, 1.3, 1.75)))
   const visibility = useTransform(opacity, shown)
   return <motion.li className="sign" style={{ x, y, scale, opacity, visibility }}>
-    <div className="sign-body" style={{ width }}>
-      <div className="sign-face"><h3>{title}</h3><p>{text}</p></div>
-      <i /><i />
+    <div className="road-sign" style={{ width }}>
+      <img src={sign} alt="" />
+      <div className="road-sign-words"><h3>{title}</h3><p>{text}</p></div>
     </div>
   </motion.li>
 }

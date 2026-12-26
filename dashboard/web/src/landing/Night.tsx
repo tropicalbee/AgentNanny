@@ -5,6 +5,7 @@ import { added, original } from "@/landing/content"
 import { Shot } from "@/landing/Shot"
 import arm from "@/landing/arm.webp"
 import road from "@/landing/road.webp"
+import sign from "@/landing/sign.webp"
 
 const words = added.split(" ")
 const DEPTH = 1.5 // the sign stands this far down the grass
@@ -36,14 +37,17 @@ function Roadside({ t, stage }: { t: MotionValue<number>; stage: RefObject<HTMLD
       <motion.h2 style={{ opacity: first, color: ink }}>A tool can change after you trust it</motion.h2>
       <motion.p style={{ opacity: second, color: ink }}>AgentNanny holds it until you see the change</motion.p>
     </div>
-    <motion.div className="roadside" style={{ width, left: centre - width / 2, bottom: view.h - view.horizon - view.ground * DEPTH, scale: approach }}>
-      <i /><i />
-      <div className="plate"><h3>get_time</h3><p>{original}</p></div>
-      <motion.div className="plate plate-added" style={{ opacity: plate, y: drop }}>
-        <p>{words.map((word, index) => <Word key={index} t={t} index={index}>{word}</Word>)}</p>
-      </motion.div>
+    <motion.div className="roadside" style={{ width, left: centre, bottom: view.h - view.horizon - view.ground * DEPTH, scale: approach }}>
+      <div className="road-sign" style={{ width }}>
+        <img src={sign} alt="" />
+        <div className="road-sign-words"><h3 className="tool-name">get_time</h3><p className="tool-says">{original}</p></div>
+        <motion.div className="added-plate" style={{ opacity: plate, y: drop }}>
+          <p>{words.map((word, index) => <Word key={index} t={t} index={index}>{word}</Word>)}</p>
+        </motion.div>
+      </div>
     </motion.div>
-    <motion.img className="roadside-arm" src={arm} alt="" style={{ x: slide, bottom: view.h - view.horizon - view.ground * 0.95 }} />
+    <motion.div className="dimmed" style={{ opacity: night }} aria-hidden="true" />
+    <motion.img className="roadside-arm" src={arm} alt="" style={{ x: slide, bottom: view.h - view.horizon - view.ground * 2.45 }} />
   </>
 }
 

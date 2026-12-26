@@ -76,7 +76,7 @@ h1 span { white-space: nowrap; }
    and the controls never leave the barrier. --pivot is the height of the bolt above the bottom edge. */
 .layer { --w: max(110cqw, 174.5cqh); --post: 4.2cqw; position: absolute; inset: 0; container-type: size; overflow: hidden; }
 .layer > * { --pivot: calc(var(--w) * .1738); --sky: calc(100cqh - var(--pivot) - var(--w) * .011 - 20px); } /* --sky is the free height above the arm */
-.photo { position: absolute; right: calc(var(--post) - var(--w) * .1287); bottom: calc(var(--w) * -.05); width: var(--w); aspect-ratio: 1586 / 992; transform-origin: 49.8% 77.85%; }
+.photo { position: absolute; right: calc(var(--post) - var(--w) * .1287); bottom: calc(var(--w) * -.05); width: var(--w); aspect-ratio: 1586 / 992; transform-origin: 49.8% 76.7%; }
 .photo img { position: absolute; max-width: none; height: auto; user-select: none; }
 .photo .view, .photo .bolt { inset: 0; width: 100%; }
 .photo .bolt { clip-path: circle(1.21% at 87.13% 64.22%); }
@@ -119,14 +119,17 @@ h3 { font-weight: 750; letter-spacing: -.03em; line-height: 1.15; }
 .drive-title { position: absolute; inset: 24svh 20px auto; text-align: center; font-size: clamp(40px, 6.4vw, 100px); }
 .signs { padding: 0; list-style: none; }
 .sign { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; }
-.sign-body { position: absolute; bottom: 0; left: 0; padding-bottom: clamp(90px, 19svh, 190px); transform: translateX(-50%); }
+/* A photo of a blank sign, with live words on its face. All sizes follow the width of the sign (cqw), so the words always fit.
+   The posts meet the soil at 91.49% of the picture's height, and that point stands on the ground. */
+.road-sign { position: absolute; left: 0; bottom: 0; container-type: inline-size; aspect-ratio: 740 / 564; transform: translate(-50%, 8.51%); }
+.road-sign img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; }
+.road-sign-words { position: absolute; inset: 9% 7.6% 56.4%; display: flex; flex-direction: column; justify-content: center; }
+.road-sign-words h3 { font-size: 7cqw; line-height: 1.1; }
+.road-sign-words p { margin-top: .9cqw; font-size: 4.15cqw; font-weight: 550; line-height: 1.3; letter-spacing: -.01em; text-wrap: pretty; }
 .sign-face, .plate { position: relative; z-index: 1; border: 9px solid var(--sign-red); border-radius: 26px; outline: 2px solid var(--card); outline-offset: -1px; background: var(--card); box-shadow: 0 18px 34px -14px rgb(17 23 27 / .35); }
 .sign-face { padding: 26px 30px 24px; }
 .sign-face h3 { font-size: clamp(27px, 2.5vw, 40px); }
 .sign-face p { margin-top: 8px; font-size: clamp(18px, 1.5vw, 23px); font-weight: 500; line-height: 1.35; text-wrap: pretty; }
-.sign-body i, .roadside i { position: absolute; top: 20%; bottom: 0; width: 13px; background: linear-gradient(90deg, #6d777d, #b9c1c5 40%, #7a848a); }
-.sign-body i:first-of-type, .roadside i:first-of-type { left: 20%; }
-.sign-body i:last-of-type, .roadside i:last-of-type { right: 20%; }
 
 /* Words that stand in the fog above the barrier. Their size and place come from --sky, so they never touch the arm. */
 .beat { position: absolute; inset: 0 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; height: var(--sky); text-align: center; }
@@ -152,9 +155,14 @@ h3 { font-weight: 750; letter-spacing: -.03em; line-height: 1.15; }
 
 /* Night on the road. The dark has a hole in it where the headlights fall. The plates are dimmed, so nothing glares. */
 .headlights { position: absolute; inset: 0; background: radial-gradient(ellipse 44% 62% at var(--lit) 66%, rgb(7 12 16 / .3), rgb(7 12 16 / .78) 62%, rgb(7 12 16 / .93)); }
-.night-words { position: absolute; z-index: 1; inset: 20% 5.6vw auto 52%; display: grid; }
+.night-words { position: absolute; z-index: 2; inset: 20% 5.6vw auto 52%; display: grid; }
 .night-words > * { grid-area: 1 / 1; font-size: clamp(34px, 3.9vw, 68px); font-weight: 700; line-height: 1.08; letter-spacing: -.034em; text-wrap: balance; }
-.roadside { position: absolute; z-index: 1; padding-bottom: clamp(60px, 13svh, 130px); transform-origin: 50% 100%; }
+.roadside { position: absolute; z-index: 1; width: 0; height: 0; transform-origin: 0 100%; }
+.road-sign .tool-name { font-family: var(--font-mono); font-size: 3.6cqw; font-weight: 600; letter-spacing: -.02em; color: var(--muted-foreground); }
+.road-sign .tool-says { font-size: 6.4cqw; font-weight: 700; line-height: 1.15; letter-spacing: -.026em; }
+.added-plate { position: absolute; inset: 50% .95% auto; padding: 1.5cqw 2.6cqw 1.2cqw; border: 4.3cqw solid transparent; border-image: url("./plate.webp") 32 fill / 4.3cqw stretch; }
+.added-plate p { font-size: 3.55cqw; font-weight: 600; line-height: 1.36; letter-spacing: -.01em; text-wrap: pretty; }
+.dimmed { position: absolute; inset: 0; z-index: 1; background: rgb(7 12 16 / .24); pointer-events: none; }
 .plate { padding: 14px 20px; border: 6px solid var(--plate-edge); border-radius: 18px; outline: 0; background: var(--plate); }
 .plate h3 { font-family: var(--font-mono); font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--muted-foreground); }
 .plate p { font-size: clamp(21px, 1.75vw, 29px); font-weight: 700; line-height: 1.25; letter-spacing: -.022em; }
