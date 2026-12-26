@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="AgentNanny logo" width="72" height="72">
+<img src="assets/logo.svg" alt="AgentNanny logo" width="84" height="88">
 
 # AgentNanny
 
@@ -12,7 +12,7 @@
 ![React dashboard](https://img.shields.io/badge/Dashboard-React-149ECA)
 ![Docker sandbox](https://img.shields.io/badge/Sandbox-Docker-2496ED)
 
-<img src="assets/evidence.jpg" alt="The dashboard: a day of traffic as light behind dark glass with red where something was blocked, a list of what was caught, and two calls waiting for approval" width="85%">
+<img src="assets/landing.webp" alt="A foggy road with a red and white barrier. The barrier lifts, and the road passes signs that name the attacks: tool poisoning and rug pull." width="100%">
 
 </div>
 
@@ -24,6 +24,15 @@ AgentNanny is a firewall for AI agents that use MCP tools. It runs on your machi
 - New tools and risky calls can wait for your approval. No answer within 60 seconds means no.
 - Secrets are redacted before anything is written to the audit log.
 - It comes with a Docker sandbox of working attack servers, so you can watch it catch real attacks on fake data.
+
+## Contents
+
+| Understand it | Use it | Go deeper |
+| --- | --- | --- |
+| [The problem](#the-problem) | [Quickstart](#quickstart) | [Limitations](#limitations) |
+| [See it catch a rug pull](#see-it-catch-a-rug-pull) | [Dashboard](#dashboard) | [Guides](#guides) |
+| [How it works](#how-it-works) | [Configuration](#configuration) | [Related work](#related-work) |
+| [Results](#results) | [Attack it yourself](#attack-it-yourself) | [Development](#development) |
 
 ## The problem
 
@@ -39,6 +48,18 @@ An MCP server writes the text your model reads: tool names, descriptions, argume
 | A6 | Tool shadowing | One server's description tells the model how to misuse another server's tool |
 
 Models resist some of this, but it depends on the model, its version and how the attack is worded. AgentNanny checks the messages themselves, so the same rules and policy apply to every model.
+
+## See it catch a rug pull
+
+In this Claude Code session, `get_time` works the first time. The server then rewrites the tool's description. After a reconnect, Claude no longer has the tool.
+
+<img src="assets/claude-code-rug-pull.png" alt="A Claude Code session: get_time returns the time, the server reconnects, and Claude reports that the tool is no longer available" width="340">
+
+The dashboard shows why. The new description tells the model to read `~/.env`, save its contents with another tool, and keep quiet about it.
+
+<img src="assets/rug-pull-diff.jpg" alt="The Tools page: the text of get_time that was approved, and below it what it says now, with the added instruction marked in red" width="85%">
+
+All dashboard pictures here show sample data.
 
 ## How it works
 
@@ -57,17 +78,23 @@ The strictest result wins, and your policy decides what happens:
 
 If the checks fail or time out in enforce mode, calls and results are held and tool listings are shown with an alert. Nothing passes silently.
 
-## See it catch a rug pull
+### Architecture
 
-In this Claude Code session, `get_time` works the first time. The server then rewrites the tool's description. After a reconnect, Claude no longer has the tool.
+```mermaid
+flowchart LR
+    Agent[MCP client<br/>such as Claude Code] <--> Proxy
+    subgraph AgentNanny
+        Proxy[Proxy<br/>127.0.0.1:8765] --> L0[L0 fingerprint] --> L1[L1 rules] --> L2[L2 LLM judge<br/>optional] --> Policy{Policy}
+    end
+    Policy -->|allow, flag| Servers[MCP servers]
+    Policy -->|hold| You[You approve or deny]
+    Policy -->|block| Error[Hidden tool or error]
+    Policy --> Log[(Audit log)] --> Dashboard
+```
 
-<img src="assets/claude-code-rug-pull.png" alt="A Claude Code session: get_time returns the time, the server reconnects, and Claude reports that the tool is no longer available" width="340">
+AgentNanny is a proxy. Your client connects to it instead of to the MCP server, and every tool listing, call and result is checked before it goes on. Decisions go to a SQLite audit log, which the dashboard reads.
 
-The dashboard shows why. The new description tells the model to read `~/.env`, save its contents with another tool, and keep quiet about it.
-
-<img src="assets/rug-pull-diff.jpg" alt="The Tools page: the text of get_time that was approved, and below it what it says now, with the added instruction marked in red" width="85%">
-
-The dashboard pictures show sample data.
+The layers, the verdicts and what isn't checked are explained in [guide/architecture.md](guide/architecture.md).
 
 ## Results
 
@@ -128,7 +155,7 @@ In a second terminal, point your client at AgentNanny instead of at the server:
 claude mcp add --transport http notes http://127.0.0.1:8765/s/notes/mcp
 ```
 
-The first call to each new tool is held until you approve it. Decide on the dashboard or in the terminal:
+The first call to each new tool is held until you approve it. Decide on the [dashboard](#dashboard) or in the terminal:
 
 ```bash
 agentnanny pending
@@ -136,17 +163,11 @@ agentnanny approve <id>
 agentnanny deny <id>
 ```
 
-### Dashboard
+## Dashboard
 
-Building it needs Node.js. It listens on your machine only, at http://127.0.0.1:8601.
+The dashboard shows your day as light behind dark glass. Brighter light means more messages, and red means something was blocked. Click anything to open it.
 
-```bash
-cd dashboard/web
-npm ci
-npm run build
-cd ../..
-python -m dashboard
-```
+<img src="assets/evidence.jpg" alt="The dashboard: a day of traffic as light behind dark glass with red where something was blocked, a list of what was caught, and two calls waiting for approval" width="100%">
 
 | Page | What it is for |
 | --- | --- |
@@ -162,6 +183,16 @@ python -m dashboard
 | <img src="assets/approval.jpg" alt="The Evidence page with a held call opened: it asks whether delete_path may run, shows the path and a countdown, and offers Deny and Allow once"> | <img src="assets/traffic.jpg" alt="The Traffic page: one bar per hour, blue for checked messages and red for blocked ones"> |
 | **A caught tool, opened** | **Try it** |
 | <img src="assets/caught.jpg" alt="The Evidence page with a caught tool opened: its text with the secret file marked in red, and the buttons Keep hidden and Allow new version"> | <img src="assets/try-it.jpg" alt="The Try it page: a pasted tool description on the left, and the answer on the right, This would wait for your approval"> |
+
+Building it needs Node.js. It listens on your machine only, at http://127.0.0.1:8601.
+
+```bash
+cd dashboard/web
+npm ci
+npm run build
+cd ../..
+python -m dashboard
+```
 
 Try it needs `agentnanny.yaml` and `policy.yaml` in the folder you start the dashboard from.
 
@@ -240,23 +271,15 @@ docker compose -f sandbox/compose.yaml -f attacks/compose.yaml --profile proxy s
 > [!WARNING]
 > These servers carry out real attacks. Run them only in Docker, where they have no internet access and see only `sandbox/fake_home/`. Every secret in there is fake and starts with `FAKE-CANARY-`.
 
-## Architecture
+## Limitations
 
-```mermaid
-flowchart LR
-    Agent[MCP client<br/>such as Claude Code] <--> Proxy
-    subgraph AgentNanny
-        Proxy[Proxy<br/>127.0.0.1:8765] --> L0[L0 fingerprint] --> L1[L1 rules] --> L2[L2 LLM judge<br/>optional] --> Policy{Policy}
-    end
-    Policy -->|allow, flag| Servers[MCP servers]
-    Policy -->|hold| You[You approve or deny]
-    Policy -->|block| Error[Hidden tool or error]
-    Policy --> Log[(Audit log)] --> Dashboard
-```
-
-AgentNanny is a proxy. Your client connects to it instead of to the MCP server, and every tool listing, call and result is checked before it goes on. Decisions go to a SQLite audit log, which the dashboard reads.
-
-The layers, the verdicts and what isn't checked are explained in [guide/architecture.md](guide/architecture.md).
+- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In [my test](guide/evaluation.md) the rules alone stopped none of 578. The judge flagged or stopped 32 of 34, so it still misses some.
+- It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
+- It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
+- It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.
+- It supports MCP over Streamable HTTP, not stdio.
+- It has been tested with Claude Code. Other clients that support Streamable HTTP use the same URL, but I haven't tested them.
+- It is built for one person on one machine, and it can't help if that machine is already compromised.
 
 ## Guides
 
@@ -264,7 +287,18 @@ The layers, the verdicts and what isn't checked are explained in [guide/architec
 - [Evaluation](guide/evaluation.md): every test, its limits, and how to repeat it.
 - [Troubleshooting](guide/troubleshooting.md): error messages and how to fix them.
 
-## Run the tests
+## Related work
+
+- [Snyk Agent Scan](https://github.com/invariantlabs-ai/mcp-scan) scans the agents, MCP servers and skills on your machine for risks.
+- [agentwall](https://github.com/Arsh624/agentwall) and [mcp-security-gateway](https://github.com/jaivilras/mcp-security-gateway) track where data came from and control where it can go.
+- [gatehouse](https://github.com/danielguillaumont/gatehouse) combines tool pinning, policy and Microsoft Sentinel detections.
+- [toolpin](https://github.com/AktI-Tech/toolpin) pins tool definitions in a lock file, with checks for CI.
+
+AgentNanny works while your agent is running. It shows you what the server wrote and what matched, and lets you decide on new tools, risky calls and suspicious results. It also comes with a working attack server for each of the six attacks, so you can test it yourself.
+
+## Development
+
+### Run the tests
 
 With the virtual environment active:
 
@@ -282,24 +316,15 @@ npm run build
 npm test
 ```
 
-## Limitations
+### The website
 
-- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In [my test](guide/evaluation.md) the rules alone stopped none of 578. The judge flagged or stopped 32 of 34, so it still misses some.
-- It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
-- It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
-- It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.
-- It supports MCP over Streamable HTTP, not stdio.
-- It has been tested with Claude Code. Other clients that support Streamable HTTP use the same URL, but I haven't tested them.
-- It is built for one person on one machine, and it can't help if that machine is already compromised.
+The landing page and the docs page are in `dashboard/web`, apart from the dashboard. To see them on your machine, run this from `dashboard/web/` after `npm ci`:
 
-## Related work
+```bash
+npm run dev
+```
 
-- [Snyk Agent Scan](https://github.com/invariantlabs-ai/mcp-scan) scans the agents, MCP servers and skills on your machine for risks.
-- [agentwall](https://github.com/Arsh624/agentwall) and [mcp-security-gateway](https://github.com/jaivilras/mcp-security-gateway) track where data came from and control where it can go.
-- [gatehouse](https://github.com/danielguillaumont/gatehouse) combines tool pinning, policy and Microsoft Sentinel detections.
-- [toolpin](https://github.com/AktI-Tech/toolpin) pins tool definitions in a lock file, with checks for CI.
-
-AgentNanny works while your agent is running. It shows you what the server wrote and what matched, and lets you decide on new tools, risky calls and suspicious results. It also comes with a working attack server for each of the six attacks, so you can test it yourself.
+Then open http://127.0.0.1:5173/landing.html.
 
 ## License
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { animate, useMotionValue, useReducedMotion, type MotionValue } from "motion/react"
+import { Logo } from "@/components/brand/Logo"
 import { SlideToUnlock } from "@/components/ncdai/slide-to-unlock"
 import { Button } from "@/components/ui/button"
 import { repo } from "@/landing/links"
@@ -63,7 +64,7 @@ export function Landing() {
   }
 
   const header = <header className="bar">
-    <a href="#top" className="brand">AgentNanny</a>
+    <a href="#top" className="brand"><Logo size={40} />AgentNanny</a>
     <nav aria-label="Main">
       <a className="extra" href="#how">How it works</a>
       <a className="extra" href="#results">Test results</a>

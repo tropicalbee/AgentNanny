@@ -54,7 +54,7 @@
 .front a, .front button { pointer-events: auto; }
 
 .bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; width: min(100%, 1216px + 11.2vw); height: 80px; margin-inline: auto; padding-inline: max(20px, 5.6vw); }
-.brand { padding-block: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.brand { display: flex; gap: 11px; align-items: center; padding-block: 5px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
 nav { display: flex; gap: 28px; font-weight: 500; color: var(--muted-foreground); }
 nav a { padding-block: 10px; transition: color .15s; }
 nav a:hover { color: var(--foreground); }

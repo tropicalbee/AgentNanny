@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ChartColumn, FileClock, FlaskConical, PanelLeft, ScrollText, ShieldAlert, Wrench } from "lucide-react"
+import { Logo } from "@/components/brand/Logo"
 
 const items = [
   { id: "evidence", title: "Evidence", icon: ShieldAlert },
@@ -23,7 +24,7 @@ export function Menu({ page, onNavigate, pending, offline }: {
   }
   return <aside className="side" data-folded={folded}>
     <div className="side-top">
-      <b>AgentNanny</b>
+      <b><Logo size={24} plain />AgentNanny</b>
       <button type="button" className="side-fold" aria-label={folded ? "Open the menu" : "Fold the menu"}
         aria-expanded={!folded} onClick={fold}><PanelLeft aria-hidden="true" /></button>
     </div>

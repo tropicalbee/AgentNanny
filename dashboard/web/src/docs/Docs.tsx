@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Check, ChevronDown, Copy } from "lucide-react"
+import { Logo } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { fixes, questions } from "@/docs/help"
 import { Commands, Footer } from "@/landing/Ending"
@@ -62,7 +63,7 @@ export function Docs() {
   const current = useChapter()
   return <>
     <header className="bar">
-      <a href="landing.html" className="brand">AgentNanny</a>
+      <a href="landing.html" className="brand"><Logo size={40} />AgentNanny</a>
       <nav aria-label="Main"><a href="landing.html">Home</a><a href="docs.html" aria-current="page">Docs</a><a href={repo}>GitHub</a></nav>
     </header>
     <div className="wrap docs">
