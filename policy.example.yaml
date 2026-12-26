@@ -5,8 +5,8 @@ severity_verdicts: {low: flag, medium: flag, high: hold, critical: block}
 # Each named server may override the global mode and set its own restrictions.
 servers:
   notes:
-    # This server only logs decisions while the others use the global mode.
-    mode: monitor
+    # To only log decisions for this server and never hold or block, uncomment the next line.
+    # mode: monitor
     # Low trust holds medium findings; high trust flags high findings. Critical always blocks.
     trust: medium
     # Choose allow, hold, or block for tools that have not been approved yet.

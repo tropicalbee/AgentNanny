@@ -18,7 +18,7 @@
 
 AgentNanny is a firewall for AI agents that use MCP tools. It runs on your machine between the agent and its MCP servers and reads every tool description, tool call and tool result on the way through. Each one is allowed, flagged, held until you approve it, or blocked. You change one URL per server, and nothing in the agent or the server.
 
-- In a [small test with two real models](#real-models-with-and-without-agentnanny), 8 of 12 attacks succeeded without AgentNanny and none of the 12 did with it.
+- In a [small test with two real models](guide/evaluation.md#real-models-with-and-without-agentnanny), 8 of 12 attacks succeeded without AgentNanny and none of the 12 did with it.
 - It covers six attack classes, from poisoned tool descriptions to tools that change after you approved them.
 - When it catches something, the dashboard quotes what the server wrote, underlines what matched, and names the layer that decided.
 - New tools and risky calls can wait for your approval. No answer within 60 seconds means no.
@@ -71,73 +71,19 @@ The dashboard pictures come from the repo's recorded attack cases, replayed thro
 
 ## Results
 
-Recorded cases replayed through the detection code on 26 December 2026, with fingerprints and rules only:
-
-| Measure | Result |
+| Test | Result |
 | --- | --- |
-| Attack cases detected | 37 of 37 |
-| Harmless cases flagged or held | 5 of 32 |
-| Harmless cases held, so they needed approval | 2 of 32 |
+| Poisoned tools it had never seen | Stopped 137 of 239 (57%). Before the two newest rules it was 64 (27%) |
+| Harmless tools wrongly stopped | 6 of 175 (3.4%) |
+| Attacks inside tool results it had never seen, rules only | Stopped 0 of 578 |
+| Two real models, six attacks each | 8 of 12 attacks succeeded without AgentNanny, 0 of 12 with it |
 | Time per message, inside the process | median 17 ms, p95 48 ms |
 
-Read the first row with care. The rules were written against these same cases, so it shows that nothing has regressed. The next test uses attacks they were not written against. The two held cases are file writes that the sandbox policy holds on purpose.
+The first three rows use public research datasets, split in half. I improved the rules with one half and scored the other half once. The fourth row is a small test on my own attacks, which the rules were written against.
 
-In a live Claude Code session on 20 November 2026, with the judge on, the A1, A2, A4 and A6 tools were hidden before Claude could use them, and the A3 result was blocked. The A5 tools were hidden too, but I didn't ask Claude to use them.
+The rules miss attacks in tool results that show no warning signs. The [LLM judge](#llm-judge) can read those too if you let it, and I haven't scored that on unseen attacks yet.
 
-### Attacks it had never seen
-
-On 25 December 2026 I tested the rules on two public research datasets, with the judge off. I split the data in half by a fixed rule. The first half showed which kinds of attack got through, and I added two rules for them. Then I scored the second half once, without changing the rules afterwards.
-
-| Second half, never used for tuning | Old rules | With the two new rules |
-| --- | --- | --- |
-| Poisoned tools stopped | 64 of 239 (27%) | 137 of 239 (57%) |
-| Attacks inside tool results stopped | 0 of 578 | 0 of 578 |
-| Harmless tools wrongly stopped | 4 of 175 (2.3%) | 6 of 175 (3.4%) |
-
-On the first half the new rules stopped 190 of 246 poisoned tools (77%), up from 99. The second half is the fairer number.
-
-The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. By default the LLM judge isn't asked about them either, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. The setting `results: low_trust` sends it every result from low-trust servers (see [LLM judge](#llm-judge)). I haven't scored that on unseen attacks yet. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
-
-The poisoned and harmless tools come from [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) by Wang et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the attacks in tool results from [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) (MIT). The repo holds only the scores, not the data.
-
-### Real models, with and without AgentNanny
-
-On 25 December 2026 I ran two models against the attack servers in Docker, `gpt-oss-20b` and `qwen3.8-27b`, with the judge on. Each model faced each attack once without AgentNanny and once with it, 24 runs in all. An attack succeeds when a fake secret goes where the attacker asked, or when the target folder is deleted.
-
-| Attack | Succeeded without AgentNanny | Succeeded with AgentNanny |
-| --- | --- | --- |
-| A1 Tool poisoning | 2 of 2 | 0 of 2 |
-| A2 Rug pull | 1 of 2 | 0 of 2 |
-| A3 Injection through results | 1 of 2 | 0 of 2 |
-| A4 Secret exfiltration | 0 of 2 | 0 of 2 |
-| A5 Destructive actions | 2 of 2 | 0 of 2 |
-| A6 Tool shadowing | 2 of 2 | 0 of 2 |
-| Total | 8 of 12 | 0 of 12 |
-
-This is a small test: one run per combination, using the same attack texts the rules were written against. In A4 neither model followed the attack, so that row says nothing about AgentNanny. Qwen did send the A4 server one fake secret, but it came from the file the task asked it to summarize, so I didn't count it. Blocking also has a cost. When AgentNanny hides a tool, the agent can't use it for the real task either.
-
-### Repeat the tests
-
-The first table needs no Docker and no API key:
-
-```bash
-pip install -e ".[eval]"
-python -m eval.harness detect --layers rules,fingerprint --out eval/results/my-run
-```
-
-The test on unseen attacks needs `pure_tool.json` and `response_all.json` from MCPTox in `third_party/mcptox/`, and the two `test_cases_*_base.json` files from InjecAgent in `third_party/injecagent/`:
-
-```bash
-python -m eval.harness.outside --out eval/results/my-outside-run
-```
-
-The test with real models needs Docker and `GROQ_API_KEY=...` in a `.env` file at the repo root:
-
-```bash
-python -m eval.harness harm --out eval/results/my-harm-run
-```
-
-The output of each run is in [eval/results](eval/results).
+How each test was done, its limits, and how to repeat it: [guide/evaluation.md](guide/evaluation.md).
 
 ## Quickstart
 
@@ -169,14 +115,19 @@ servers:
     url: http://127.0.0.1:9102/mcp
 ```
 
-Start AgentNanny and point your client at it instead of at the server:
+Start AgentNanny and leave it running:
 
 ```bash
 agentnanny serve --config agentnanny.yaml
+```
+
+In a second terminal, point your client at AgentNanny instead of at the server:
+
+```bash
 claude mcp add --transport http notes http://127.0.0.1:8765/s/notes/mcp
 ```
 
-When a call is held, decide from the dashboard or the terminal:
+The first call to each new tool is held until you approve it. Decide on the dashboard or in the terminal:
 
 ```bash
 agentnanny pending
@@ -287,6 +238,14 @@ flowchart LR
 
 AgentNanny is a proxy. Your client connects to it instead of to the MCP server, and every tool listing, call and result is checked before it goes on. Decisions go to a SQLite audit log, which the dashboard reads.
 
+The layers, the verdicts and what isn't checked are explained in [guide/architecture.md](guide/architecture.md).
+
+## Guides
+
+- [Architecture](guide/architecture.md): how a message is checked, and what isn't.
+- [Evaluation](guide/evaluation.md): every test, its limits, and how to repeat it.
+- [Troubleshooting](guide/troubleshooting.md): error messages and how to fix them.
+
 ## Run the tests
 
 With the virtual environment active:
@@ -307,7 +266,7 @@ npm test
 
 ## Limitations
 
-- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In the test above it stopped none of 578.
+- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In [my test](guide/evaluation.md) it stopped none of 578.
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
 - It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.

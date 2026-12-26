@@ -20,7 +20,7 @@ def test_example_loads() -> None:
         Severity.CRITICAL: Verdict.BLOCK,
     }
     notes = policy.for_server("notes")
-    assert notes.mode == Mode.MONITOR
+    assert notes.mode == Mode.ENFORCE
     assert notes.trust == "medium"
     assert notes.new_tools == Verdict.HOLD
     assert notes.tools == {"delete_note": Verdict.BLOCK}
