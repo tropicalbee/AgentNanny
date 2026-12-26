@@ -1,19 +1,17 @@
 import { useState, type ReactNode } from "react"
-import { Check, FileCheck, Fingerprint, ListChecks, Scale, Shield, Undo2 } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { ApiError, post } from "@/api"
-import { eventPoint, formatDate, verdictLabels, type EventDetail, type EventRow, type Tool } from "@/data"
+import { ApiError, post, usePoll } from "@/api"
+import { formatDate, nameOf, verdictLabels, type EventDetail, type EventRow, type Tool } from "@/data"
 
-const layers = ["fingerprint", "rules", "judge", "policy"]
 const redactions = /\[REDACTED:([^\]\r\n]+)\]/g
+const layerNames: Record<string, string> = { fingerprint: "Fingerprint", rules: "Rules", judge: "AI judge", policy: "Policy" }
 
 export function VerdictLabel({ verdict }: Pick<EventRow, "verdict">) {
   return <span className="verdict-label" data-verdict={verdict}>{verdictLabels[verdict]}</span>
 }
 
-export function QuotedText({ text, spans = [], critical = false }: {
-  text: string; spans?: string[]; critical?: boolean
+export function QuotedText({ text, spans = [], critical = false, known = "" }: {
+  text: string; spans?: string[]; critical?: boolean; known?: string
 }) {
   const ranges: [number, number][] = []
   for (const span of new Set(spans.filter(Boolean))) {
@@ -62,7 +60,7 @@ export function QuotedText({ text, spans = [], critical = false }: {
     cursor = start + match[0].length
   }
   appendUntil(text.length)
-  return <pre className="document" data-critical={critical} dir="auto">{output}</pre>
+  return <pre className="document" data-critical={critical} dir="auto">{known && <span className="known">{known}</span>}{output}</pre>
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -86,41 +84,50 @@ function sameJson(a: unknown, b: unknown): boolean {
     && Object.entries(left).every(([key, value]) => Object.hasOwn(right, key) && sameJson(value, right[key])))
 }
 
-// The headline always leads with the verdict; what happened afterwards is a second line.
+// The hidden or changed tools whose current version is the one shown in this listing.
+function eligibleTools(event: EventDetail, tools: Tool[]) {
+  const definitions = listedDefinitions(event)
+  return tools.filter((tool) => tool.server === event.server
+    && (tool.status === "hidden" || tool.status === "changed")
+    && definitions.some((definition) => sameJson(definition, tool.definition)))
+}
+
 function headline(event: EventDetail) {
-  if (event.action === "hidden") return "Tools hidden from the listing"
-  if (event.action === "rewritten") return "Tool result withheld"
-  const subject = eventPoint(event) === "Tool result" ? "Tool result"
-    : event.method === "tools/list" ? "Tool listing" : event.tool ? "Tool call" : "Message"
+  const subject = event.method === "tools/list" ? "Tool listing"
+    : event.direction === "s2c" ? "Tool result" : event.tool ? "Tool call" : "Message"
   return subject + " " + verdictLabels[event.verdict].toLowerCase()
 }
 
 const outcomes: Record<string, string> = {
+  hidden: "Your agent can't see it.",
+  blocked: "It went no further.",
+  rewritten: "Your agent got a warning in place of this result.",
   approved: "A person approved it, so it was forwarded.",
   denied: "A person denied it, so it never reached the server.",
   expired: "Nobody decided in time, so it was dropped.",
   cancelled: "The client disconnected while it waited, so it was dropped.",
 }
 
-const layerIcons: Record<string, typeof Fingerprint> = {
-  fingerprint: Fingerprint, rules: ListChecks, judge: Scale, policy: FileCheck,
-}
+const inJson = (span: string) => JSON.stringify(span).slice(1, -1)
+const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 
+// The smallest readable part of the message that still holds every matched phrase.
 function quote(event: EventDetail, spans: string[]) {
-  if (event.truncated) return { text: event.payload, spans: jsonSpans(spans), description: false }
-  const descriptions = listedDefinitions(event)
-    .map((tool) => asRecord(tool)?.description)
-    .filter((value): value is string => typeof value === "string" && spans.some((span) => value.includes(span)))
-  if (descriptions.length === 1) return { text: descriptions[0], spans, description: true }
-  return {
-    text: JSON.stringify(event.payload_json, null, 2) ?? event.payload,
-    spans: jsonSpans(spans),
-    description: false,
+  const params = asRecord(asRecord(event.payload_json)?.params)
+  const content = asRecord(asRecord(event.payload_json)?.result)?.content
+  const texts = [
+    ...listedDefinitions(event).map((tool) => asRecord(tool)?.description),
+    ...(Array.isArray(content) ? content.map((part) => asRecord(part)?.text) : []),
+  ].filter((value): value is string => typeof value === "string" && value !== "")
+  const text = texts.find((value) => spans.length > 0 && spans.every((span) => value.includes(span)))
+    ?? (texts.length === 1 && spans.length === 0 ? texts[0] : undefined)
+  if (text !== undefined) return { text, spans, prose: true }
+  const escaped = spans.map(inJson)
+  const input = asRecord(params?.arguments)
+  if (input && Object.keys(input).length && escaped.every((span) => pretty(input).includes(span))) {
+    return { text: pretty(input), spans: escaped, prose: false }
   }
-}
-
-function jsonSpans(spans: string[]) {
-  return spans.map((span) => JSON.stringify(span).slice(1, -1))
+  return { text: event.truncated ? event.payload : pretty(event.payload_json) ?? event.payload, spans: escaped, prose: false }
 }
 
 export function ReallowButton({ tool, onChanged }: { tool: Tool; onChanged: () => void }) {
@@ -152,104 +159,71 @@ export function ReallowButton({ tool, onChanged }: { tool: Tool; onChanged: () =
   }
 
   return <div>
-    <Button variant="outline" size="sm" disabled={pending} onClick={() => void reallow()}>
-      <Undo2 /> Re-allow {tool.tool}
-    </Button>
+    <button type="button" className="btn" disabled={pending} onClick={() => void reallow()}>
+      {tool.status === "changed" ? "Allow new version" : `Allow ${tool.tool}`}
+    </button>
     {message && <p className="sr-only" role="status">{message}</p>}
   </div>
 }
 
-export function Exhibit({ event, tools = [], onChanged, onClose, tryText }: {
-  event: EventDetail; tools?: Tool[]; onChanged?: () => void; onClose?: () => void; tryText?: string
+// One inspected message: what happened, the words that caused it, and what to do. Who found it is one click away.
+export function Exhibit({ event, tools = [], onChanged, onClose }: {
+  event: EventDetail; tools?: Tool[]; onChanged?: () => void; onClose?: () => void
 }) {
-  const critical = event.verdict === "block" || event.findings.some((finding) => finding.severity === "critical")
+  const critical = event.verdict === "block"
   const spans = event.findings.map((finding) => finding.span).filter(Boolean)
-  const evidence = tryText === undefined
-    ? quote(event, spans)
-    : { text: tryText, spans, description: event.method === "tools/list" }
-  const definitions = listedDefinitions(event)
-  const eligible = tools.filter((tool) => tool.server === event.server
-    && (tool.status === "hidden" || tool.status === "changed")
-    && definitions.some((definition) => sameJson(definition, tool.definition)))
-  const contained = ["hidden", "blocked", "rewritten"].includes(event.action)
-  const category = event.findings.find((finding) => /^A[1-6]$/.test(finding.category))?.category
-  const decidedOutsideChain = !layers.includes(event.layer) && event.layer !== "passthrough"
+  const quoted = quote(event, spans)
+  const eligible = onChanged ? eligibleTools(event, tools) : []
+  const tool = eligible.length === 1 ? eligible[0] : undefined
+  const pinned = tool?.pinned_definition?.description
+  const known = quoted.prose && typeof pinned === "string" && quoted.text.startsWith(pinned) ? pinned : ""
+  const decider = event.findings.findIndex((finding) => finding.layer === event.layer)
 
-  return <article className="exhibit" data-critical={critical}>
-    <header className="exhibit-header">
-      <div>
-        <h2>{headline(event)}</h2>
-        {event.reason && <p className="exhibit-reason" dir="auto">{event.reason}</p>}
-        {outcomes[event.action] && <p className="exhibit-outcome">{outcomes[event.action]}</p>}
-      </div>
-      <div className="exhibit-seal">
-        <VerdictLabel verdict={event.verdict} />
-        <p className="exhibit-number">{tryText === undefined ? "Exhibit" : "Try"} {event.id}{category && " / " + category}</p>
-        <p dir="auto">{event.server}</p>
-        <p dir="auto">{event.tool ?? eventPoint(event)}</p>
-        <p><time dateTime={new Date(event.ts * 1000).toISOString()}>{formatDate(event.ts, true)}</time></p>
-      </div>
+  return <article className="slab detail" data-critical={critical}>
+    <header className="detail-head">
+      <p><b dir="auto">{tool?.tool ?? nameOf(event)}</b><br />
+        <span className="soft"><VerdictLabel verdict={event.verdict} /><span dir="auto"> on {event.server} server</span>, {formatDate(event.ts)}</span></p>
+      {onClose && <button type="button" className="quiet" onClick={onClose}>Close</button>}
     </header>
-
-    <section aria-label="Chain of custody">
-      <ol className="custody">
-        {layers.map((layer, index) => {
-          const finding = event.findings.find((item) => item.layer === layer)
-          const deciding = event.layer === layer
-          const Icon = layerIcons[layer]
-          return <li key={layer} data-deciding={deciding}>
-            <strong><Icon aria-hidden="true" /><span className="custody-step">{index + 1}</span>{layer}</strong>
-            <span>{deciding && <span className="custody-deciding">Deciding layer</span>}
-              {finding ? <code>{finding.rule_id}</code>
-                : !deciding && (layer === "judge" && event.judge_unavailable ? "Unavailable" : "No finding recorded")}
-            </span>
-          </li>
-        })}
-      </ol>
-      {decidedOutsideChain && <p className="status-message">Decided by {event.layer}.</p>}
-    </section>
-
-    <section aria-label="Quoted payload">
-      <h3 className="section-label">Quoted {evidence.description ? "tool description" : event.method === "tools/list" ? "tool listing" : "payload"}</h3>
-      <QuotedText text={evidence.text} spans={evidence.spans} critical={critical} />
-      {!!event.truncated && <p className="status-message">The audit log truncated this payload.</p>}
-    </section>
-
-    <div className="exhibit-notes">
-      <section>
-        <h3 className="section-label">Findings</h3>
-        {event.findings.length === 0 ? <p className="empty-inline">No findings recorded.</p>
-          : <ul>{event.findings.map((finding, i) => <li className="finding" key={i}>
-            <code>{finding.rule_id}</code>
-            <span dir="auto">{finding.reason} <small>{finding.severity}</small></span>
-          </li>)}</ul>}
-      </section>
-      <section>
-        <h3 className="section-label"><Scale aria-hidden="true" className="inline size-3.5 -mt-0.5 mr-1" />LLM judge</h3>
-        {!!event.judge_unavailable && <p>The judge was unavailable for part or all of this inspection.</p>}
-        {event.judge_reason && <p dir="auto">{event.judge_reason}</p>}
-        {!event.judge_unavailable && !event.judge_reason && <p className="empty-inline">No judge reason recorded.</p>}
-      </section>
+    <h2 className="question" dir="auto">{tool?.status === "changed" ? "Changed after you approved it" : event.reason || headline(event)}</h2>
+    <div className={quoted.prose ? "prose" : "code"}>
+      <QuotedText text={quoted.text.slice(known.length)} known={known} spans={quoted.spans} critical={critical} />
     </div>
+    {outcomes[event.action] && <p className="soft">{outcomes[event.action]}</p>}
+    {!!event.judge_unavailable && <p className="soft">The AI judge was unavailable for part or all of this inspection.</p>}
 
-    {event.approvals.length > 0 && <section>
-      <h3 className="section-label">Approvals</h3>
-      <ul>{event.approvals.map((approval) => <li key={approval.id} className="approval-record">
-        <span dir="auto">{approval.summary}</span><strong>{approval.status}</strong>
-      </li>)}</ul>
-    </section>}
-    {contained && onClose && onChanged && eligible.length > 0 && <section>
-      <h3 className="section-label">Versions available to re-allow</h3>
-      <ul className="ruled-list">{eligible.map((tool) => <li className="tool-detail" key={tool.current_hash}>
-        <p dir="auto">{tool.tool}</p>
-        <QuotedText text={JSON.stringify(tool.definition, null, 2)} />
-        <ReallowButton tool={tool} onChanged={onChanged} />
-      </li>)}</ul>
-    </section>}
-    {contained && onClose && <footer className="exhibit-actions">
-      <Button onClick={onClose}>{event.verdict === "block" ? <Shield /> : <Check />}
-        {event.verdict === "block" ? "Keep blocked" : "Keep hidden"}
-      </Button>
-    </footer>}
+    <details className="more">
+      <summary>Details</summary>
+      <ul className="checks" aria-label="Checks">
+        {decider < 0 && layerNames[event.layer] && <li data-deciding="true">
+          <b>{layerNames[event.layer]}</b><span dir="auto">{event.reason || verdictLabels[event.verdict]}<small>Made the decision</small></span></li>}
+        {event.findings.map((finding, i) => <li key={i} data-deciding={finding.layer === event.layer}>
+          <b>{layerNames[finding.layer] ?? finding.layer}</b>
+          <span dir="auto">{finding.reason}<small>{finding.rule_id}, {finding.severity}</small>{i === decider && <small>Made the decision</small>}</span>
+        </li>)}
+        {event.judge_reason && !event.findings.some((finding) => finding.layer === "judge") && <li><b>AI judge</b><span dir="auto">{event.judge_reason}</span></li>}
+        {event.approvals.map((approval) => <li key={approval.id}><b>Approval</b><span dir="auto">{approval.summary}<small>{approval.status}</small></span></li>)}
+        <li><b>Record</b><span className="tabular">{event.id}<small>{event.method ?? "No method"}, {event.action}{event.latency_ms !== null && `, ${event.latency_ms.toFixed(1)} ms`}</small></span></li>
+      </ul>
+      <div className="code"><QuotedText text={event.truncated ? event.payload : pretty(event.payload_json) ?? event.payload} spans={spans.map(inJson)} critical={critical} /></div>
+      {!!event.truncated && <p className="soft">The audit log truncated this message.</p>}
+    </details>
+
+    {eligible.length > 0 && <div className="act">
+      {onClose && tool && <button type="button" className="btn btn-main" onClick={onClose}>Keep hidden</button>}
+      {eligible.map((item) => <ReallowButton key={item.current_hash} tool={item} onChanged={onChanged!} />)}
+    </div>}
   </article>
+}
+
+// Loads one message from the log and shows it. The row fills the card until the rest arrives.
+export function RecordCard({ row, onClose }: { row: EventRow; onClose: () => void }) {
+  const detail = usePoll<EventDetail>("/events/" + row.id)
+  const tools = usePoll<{ tools: Tool[] }>(row.method === "tools/list" ? "/tools" : null)
+  if (detail.data) return <Exhibit event={detail.data} tools={tools.data?.tools} onChanged={tools.refresh} onClose={onClose} />
+  return <section className="slab detail">
+    <header className="detail-head"><p><b dir="auto">{nameOf(row)}</b><br /><span className="soft" dir="auto">{row.server} server, {formatDate(row.ts)}</span></p>
+      <button type="button" className="quiet" onClick={onClose}>Close</button></header>
+    <p className="soft" role="status">{detail.error ? "Could not open this message." : "Opening…"}</p>
+  </section>
 }

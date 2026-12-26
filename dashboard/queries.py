@@ -200,6 +200,22 @@ def decided_approvals(conn: sqlite3.Connection, limit: int = 50) -> list[dict[st
 
 
 _WINDOWS = {"1h": (300, 12), "24h": (3600, 24), "7d": (21600, 28)}
+# The same windows in finer steps, for the ribbed-glass view of the traffic.
+_GLASS_STEPS = {"1h": 60, "24h": 96, "7d": 84}
+
+
+def _glass(conn: sqlite3.Connection, start: float, now: float, size: int) -> dict[str, Any]:
+    width = round((now - start) / size)
+    steps = [{"messages": 0, "blocked": 0} for _ in range(size)]
+    if table_exists(conn, "events"):
+        for row in conn.execute(
+            "SELECT MIN(CAST((ts - ?) / ? AS INTEGER), ?) AS step, COUNT(*) AS messages, "
+            "SUM(verdict = 'block') AS blocked FROM events WHERE ts >= ? AND ts < ? "
+            "GROUP BY step",
+            (start, width, size - 1, start, now),
+        ):
+            steps[row["step"]] = {"messages": row["messages"], "blocked": row["blocked"]}
+    return {"ts": start, "width": width, "steps": steps}
 
 
 def summary(conn: sqlite3.Connection, window: str) -> dict[str, Any]:
@@ -236,7 +252,8 @@ def summary(conn: sqlite3.Connection, window: str) -> dict[str, Any]:
             ).fetchone()[0]
     totals = {key: sum(int(bucket[key]) for bucket in series) for key in counts}
     totals["pending_approvals"] = int(series[-1]["pending_approvals"])
-    return {"counts": totals, "series": series}
+    glass = _glass(conn, start, now, _GLASS_STEPS[window])
+    return {"counts": totals, "series": series, "glass": glass}
 
 
 def dashboard_events(

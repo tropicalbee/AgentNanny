@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe("Approvals", () => {
   it.each([
-    { label: "Approve", approve: true, status: 200, message: "Approval recorded." },
+    { label: "Allow once", approve: true, status: 200, message: "Approval recorded." },
     { label: "Deny", approve: false, status: 200, message: "Denial recorded." },
     { label: "Deny", approve: false, status: 409, message: "This approval has already been decided or has expired." },
   ])("sends the page token for $label and handles HTTP $status", async ({ label, approve, status, message }) => {

@@ -227,10 +227,11 @@ async def try_payload(
     local = config.model_copy(update={"db_path": path, "judge": judge, "servers": {}})
     store = AuditStore(path)
     try:
-        layers = (
-            ("fingerprint", "rules", "judge") if placement == "description" else ("rules", "judge")
+        # No fingerprint layer: every sample is a new "tool", so it would flag harmless text once
+        # and allow it the next time.
+        pipeline = await asyncio.to_thread(
+            wiring.build_pipeline, local, store, policy, ("rules", "judge")
         )
-        pipeline = await asyncio.to_thread(wiring.build_pipeline, local, store, policy, layers)
         started = time.time()
         params = {"name": name, "arguments": {}}
         if placement == "description":

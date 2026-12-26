@@ -55,6 +55,12 @@ def test_empty_endpoints_and_nonexistent_database(
         assert summary.status_code == 200
         assert set(summary.json()["counts"].values()) == {0}
         assert len(summary.json()["series"]) == {"1h": 12, "24h": 24, "7d": 28}[window]
+        glass = summary.json()["glass"]
+        assert (len(glass["steps"]), glass["width"]) == {
+            "1h": (60, 60),
+            "24h": (96, 900),
+            "7d": (84, 7200),
+        }[window]
         assert client.get("/api/events").json()["events"] == []
         assert client.get("/api/events/1").status_code == 404
         assert client.get("/api/approvals").json() == {"pending": [], "decided": []}
@@ -125,6 +131,8 @@ def test_records_and_actions(filled_db: tuple[Path, dict[str, int]], build: Path
             "pending_approvals": 2,
         }
         assert sum(bucket["messages"] for bucket in summary["series"]) == 3
+        for key in ("messages", "blocked"):
+            assert sum(step[key] for step in summary["glass"]["steps"]) == summary["counts"][key]
         assert summary["series"][-1]["pending_approvals"] == 2
         assert pending in {row["id"] for row in client.get("/api/approvals").json()["pending"]}
         token = headers(client)

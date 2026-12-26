@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe("Exhibit", () => {
   it("renders redaction bars and matched spans and keeps tool content inert", () => {
     const { container } = render(<Exhibit event={event} />)
-    expect(screen.getByRole("img", { name: "Redacted: canary" })).toHaveClass("redaction")
+    expect(container.querySelector('[aria-label="Redacted: canary"]')).toHaveClass("redaction")
     expect(screen.queryByText("[REDACTED:canary]", { exact: false })).not.toBeInTheDocument()
     expect(container.querySelector("mark")).toHaveTextContent("matched phrase")
     expect(container.querySelector("pre strong")).toBeNull()
@@ -40,7 +40,7 @@ describe("Exhibit", () => {
     expect(container.querySelector("article")).toHaveAttribute("data-critical", String(verdict === "block"))
     expect(container.querySelector("pre")).toHaveAttribute("data-critical", String(verdict === "block"))
     expect(container.querySelector('.verdict-label[data-verdict="block"]') !== null).toBe(verdict === "block")
-    expect(screen.getByText(/Deciding layer/).closest("li")).toHaveTextContent("rules")
+    expect(screen.getByText("Made the decision").closest("li")).toHaveTextContent("Rules")
   })
 
   it("only offers to re-allow the version shown in the exhibit", async () => {
@@ -48,7 +48,7 @@ describe("Exhibit", () => {
     vi.stubGlobal("fetch", fetch)
     const onChanged = vi.fn()
     const { rerender } = render(<Exhibit event={event} tools={[tool]} onClose={vi.fn()} onChanged={onChanged} />)
-    fireEvent.click(screen.getByRole("button", { name: "Re-allow read_note" }))
+    fireEvent.click(screen.getByRole("button", { name: "Allow read_note" }))
     expect(await screen.findByText("Tool version re-allowed.")).toBeVisible()
     expect(fetch).toHaveBeenCalledWith("/api/tools/reallow", expect.objectContaining({
       body: JSON.stringify({ server: "notes", tool: "read_note", hash: "current-version" }),
@@ -57,6 +57,6 @@ describe("Exhibit", () => {
 
     rerender(<Exhibit event={event} tools={[{ ...tool, definition: { ...definition, description: "New version" } }]}
       onClose={vi.fn()} onChanged={onChanged} />)
-    expect(screen.queryByRole("button", { name: "Re-allow read_note" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Allow read_note" })).not.toBeInTheDocument()
   })
 })

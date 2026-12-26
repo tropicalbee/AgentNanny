@@ -1,105 +1,99 @@
-import { useEffect, useState } from "react"
-import { Check, X } from "lucide-react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { toast } from "sonner"
-import { EmptyHero } from "@/components/EmptyHero"
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ApiError, post } from "@/api"
+import { Empty, Frame } from "@/components/Controls"
 import { formatDate, type Approval, type Approvals as ApprovalData } from "@/data"
 
-function PendingApproval({ approval, onChanged, onStatus }: {
-  approval: Approval; onChanged: () => void; onStatus: (message: string) => void
-}) {
+// Time left on a waiting approval, ticking once a second.
+function useRemaining(approval: Approval) {
   const [now, setNow] = useState(Date.now)
-  const [busy, setBusy] = useState(false)
-  const remaining = Math.max(0, Math.ceil(approval.expires_at - now / 1000))
-  const countdown = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(interval)
   }, [])
+  const remaining = Math.max(0, Math.ceil(approval.expires_at - now / 1000))
+  const total = Math.max(1, approval.expires_at - approval.created_at)
+  return {
+    remaining, fraction: Math.min(1, remaining / total),
+    text: remaining ? Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0") : "Expired",
+  }
+}
+
+export function Countdown({ approval }: { approval: Approval }) {
+  return <time className="tabular">{useRemaining(approval).text}</time>
+}
+
+// An approval stays listed as pending when the proxy stopped before it could expire it.
+export const stillWaiting = (approvals: Approval[]) => approvals.filter((item) => item.expires_at * 1000 > Date.now())
+
+// One decision. onDone also runs when someone else decided first, so the list can catch up.
+export function ApprovalCard({ approval, onDone, onClose, onStatus, focus = false }: {
+  approval: Approval; onDone: () => void; onClose?: () => void; onStatus?: (message: string) => void; focus?: boolean
+}) {
+  const { remaining, fraction, text } = useRemaining(approval)
+  const [busy, setBusy] = useState(false)
+  const deny = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (focus) deny.current?.focus({ preventScroll: true }) }, [focus])
 
   async function decide(approve: boolean) {
     setBusy(true)
-    onStatus("")
+    onStatus?.("")
     try {
       await post("/approvals/" + encodeURIComponent(approval.id), { approve })
       const message = approve ? "Approval recorded." : "Denial recorded."
-      onStatus(message)
+      onStatus?.(message)
       toast(message)
-      onChanged()
+      onDone()
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        const message = "This approval has already been decided or has expired."
-        onStatus(message)
-        toast.error(message)
-        onChanged()
-      } else {
-        const message = "Could not record the decision. Try again."
-        onStatus(message)
-        toast.error(message)
-      }
+      const taken = error instanceof ApiError && error.status === 409
+      const message = taken ? "This approval has already been decided or has expired." : "Could not record the decision. Try again."
+      onStatus?.(message)
+      toast.error(message)
+      if (taken) onDone()
     } finally {
       setBusy(false)
     }
   }
 
-  const total = Math.max(1, approval.expires_at - approval.created_at)
-  const kindLabel = approval.kind === "call" ? "Tool call" : approval.kind === "result" ? "Tool result" : approval.kind
-  const fraction = Math.min(1, remaining / total)
-  return <li><Card className="pending-approval">
-    <div className="pending-body">
-      <h3 dir="auto">{approval.tool ?? approval.kind}</h3>
-      <p className="pending-meta"><span dir="auto">{approval.server}</span><span>{kindLabel}</span></p>
-      <p className="pending-summary" dir="auto">{approval.summary}</p>
-      {approval.reason && <p className="empty-inline" dir="auto">{approval.reason}</p>}
+  return <section className="slab detail">
+    <header className="detail-head">
+      <time className="ring tabular" style={{ "--left": fraction * 100 + "%" } as CSSProperties}>{text}</time>
+      <p><b dir="auto">{approval.tool ?? "Message"}</b><br /><span className="soft" dir="auto">{approval.server} server</span></p>
+      {onClose && <button type="button" className="quiet" onClick={onClose}>Close</button>}
+    </header>
+    <h2 className="question" dir="auto">{approval.kind === "result" ? "Let your agent read this result?" : `Let ${approval.tool ?? "this call"} run?`}</h2>
+    {approval.reason && <p className="soft" dir="auto">{approval.reason}</p>}
+    {approval.summary && <pre className="field" dir="auto">{approval.summary}</pre>}
+    <p className="soft">If nobody answers in time, it is denied.</p>
+    <div className="act">
+      <button ref={deny} type="button" className="btn btn-main" disabled={busy || !remaining} onClick={() => void decide(false)}>Deny</button>
+      <button type="button" className="btn" disabled={busy || !remaining} onClick={() => void decide(true)}>Allow once</button>
     </div>
-    <div className="approval-decision">
-      <span className="tabular countdown">{remaining ? countdown : "Expired"}</span>
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={busy || remaining === 0} onClick={() => void decide(false)}>
-          <X /> Deny
-        </Button>
-        <Button size="sm" disabled={busy || remaining === 0} onClick={() => void decide(true)}>
-          <Check /> Approve
-        </Button>
-      </div>
-    </div>
-    <div className="countdown-track" aria-hidden="true">
-      <span style={{ transform: "scaleX(" + fraction + ")" }} />
-    </div>
-  </Card></li>
+  </section>
 }
 
-export function Approvals({ data, onChanged }: { data: ApprovalData; onChanged: () => void }) {
+export function Approvals({ data, onChanged }: { data?: ApprovalData; onChanged: () => void }) {
   const [status, setStatus] = useState("")
-  return <div className="page-content">
-    <section>
-      <h2 className="section-label">Waiting for you</h2>
-      <p className="sr-only" role="status">{status}</p>
-      {data.pending.length === 0
-        ? <EmptyHero small title="Nothing is waiting" text="When a risky call is held, it waits here until you approve or deny it." />
-        : <ul className="pending-list">{data.pending.map((approval) => (
-          <PendingApproval key={approval.id} approval={approval} onChanged={onChanged} onStatus={setStatus} />
-        ))}</ul>}
-    </section>
-    <section>
-      <h2 className="section-label">Recent decisions</h2>
-      {data.decided.length === 0 ? <p className="empty-state">The last 50 approval decisions will appear here.</p>
-        : <div className="table-frame"><Table>
-          <TableHeader><TableRow>
-            <TableHead>Tool</TableHead><TableHead>Server</TableHead><TableHead>Decision</TableHead>
-            <TableHead>Decided by</TableHead><TableHead>Time</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>{data.decided.map((approval) => <TableRow key={approval.id}>
-            <TableCell dir="auto">{approval.tool ?? approval.kind}</TableCell>
-            <TableCell dir="auto">{approval.server}</TableCell>
-            <TableCell className="capitalize">{approval.status}</TableCell>
-            <TableCell>{approval.decided_by ?? "None"}</TableCell>
-            <TableCell>{approval.decided_at === null ? "Not recorded" : formatDate(approval.decided_at)}</TableCell>
-          </TableRow>)}</TableBody>
-        </Table></div>}
-    </section>
-  </div>
+  const waiting = stillWaiting(data?.pending ?? [])
+  return <Frame title="Approvals" note="Risky calls stop here until a person decides.">
+    <p className="sr-only" role="status">{status}</p>
+    <div className="work work-even">
+      <div className="stack">
+        {waiting.map((approval) => <ApprovalCard key={approval.id} approval={approval} onDone={onChanged} onStatus={setStatus} />)}
+        {data && waiting.length === 0 && <section className="slab"><Empty title="Nothing is waiting">
+          When AgentNanny holds a call, you decide about it here.</Empty></section>}
+      </div>
+      <section className="slab" aria-label="Decided">
+        <header className="slab-head"><h2>Decided</h2>{!!data?.decided.length && <span className="tally tabular">{data.decided.length}</span>}</header>
+        <div className="catches">
+          {data?.decided.length === 0 && <Empty title="No decisions yet">The last 50 appear here.</Empty>}
+          <ol>{data?.decided.map((approval) => <li key={approval.id}><div className="catch decided">
+            <p><b dir="auto">{approval.tool ?? approval.kind}</b><span dir="auto">{approval.server} server</span></p>
+            <p><b data-status={approval.status}>{approval.status}</b>
+              <span className="tabular">{approval.decided_at === null ? "Not recorded" : formatDate(approval.decided_at)}</span></p>
+          </div></li>)}</ol>
+        </div>
+      </section>
+    </div>
+  </Frame>
 }

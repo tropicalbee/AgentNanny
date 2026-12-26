@@ -21,6 +21,13 @@ export function post<T = { ok: true }>(path: string, body: unknown) {
   })
 }
 
+// Keeps the last answer on screen while the next one loads.
+export function useKept<T>(value: T | undefined) {
+  const [kept, setKept] = useState(value)
+  if (value !== undefined && value !== kept) setKept(value)
+  return value ?? kept
+}
+
 export function usePoll<T>(path: string | null) {
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{ path: string; data?: T; error?: Error }>()

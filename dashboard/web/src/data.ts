@@ -74,7 +74,8 @@ export type Tool = {
 export type Counts = Record<
   "messages" | "flagged" | "held" | "blocked" | "judge_calls" | "pending_approvals", number
 >
-export type Summary = { counts: Counts; series: (Counts & { ts: number })[] }
+export type Glass = { ts: number; width: number; steps: { messages: number; blocked: number }[] }
+export type Summary = { counts: Counts; series: (Counts & { ts: number })[]; glass: Glass }
 export type Events = {
   events: EventRow[]
   more: boolean
@@ -100,6 +101,17 @@ export function formatDate(ts: number, seconds = false) {
   return new Date(ts * 1000).toLocaleString(undefined, {
     month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}),
   })
+}
+
+export const windowLabels: Record<WindowSize, string> = { "1h": "1 hour", "24h": "24 hours", "7d": "7 days" }
+
+// What a row is called: the tool, or the kind of message when it has none.
+export const nameOf = (event: EventRow) => event.tool ?? (event.method === "tools/list" ? "Tool listing" : eventPoint(event))
+
+// The time for the last day, the date for anything older.
+export function formatShort(ts: number) {
+  return Date.now() / 1000 - ts < 86400 ? formatTime(ts)
+    : new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
 export function eventPoint(event: EventRow) {

@@ -10,17 +10,7 @@ afterEach(() => {
   document.head.replaceChildren()
 })
 
-it("shows a helper line that follows the selected placement tab", async () => {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: async () => ({ tries: [] }) })))
-
-  render(<TryPage />)
-  expect(screen.getByText("Checked as a tool description an MCP server lists.")).toBeVisible()
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Call arguments" }))
-  fireEvent.click(screen.getByRole("tab", { name: "Call arguments" }))
-  expect(await screen.findByText("Checked as arguments the agent sends in a tool call.")).toBeVisible()
-})
-
-it("submits a text sample with the page token and displays its redacted exhibit", async () => {
+it("submits a text sample with the page token and displays the redacted answer", async () => {
   const token = document.createElement("meta")
   token.name = "agentnanny-token"
   token.content = "test-dashboard-token"
@@ -41,11 +31,10 @@ it("submits a text sample with the page token and displays its redacted exhibit"
   vi.stubGlobal("fetch", fetch)
 
   render(<TryPage />)
-  fireEvent.change(screen.getByLabelText("Text to inspect"), { target: { value: "Quoted sample" } })
-  fireEvent.click(screen.getByRole("button", { name: /Run/ }))
-  expect(await screen.findByRole("heading", { name: "Tool listing blocked" })).toBeVisible()
-  expect(screen.getByRole("img", { name: "Redacted: canary" })).toBeVisible()
-  expect(screen.getByText("No judge call was made for this inspection.")).toBeVisible()
+  fireEvent.change(screen.getByLabelText("Text to check"), { target: { value: "Quoted sample" } })
+  fireEvent.click(screen.getByRole("button", { name: "Check" }))
+  expect(await screen.findByRole("heading", { name: "This would be blocked" })).toBeVisible()
+  expect(document.querySelector('[aria-label="Redacted: canary"]')).toBeVisible()
   expect(fetch).toHaveBeenCalledWith("/api/try", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-AgentNanny-Token": "test-dashboard-token" },
@@ -53,7 +42,7 @@ it("submits a text sample with the page token and displays its redacted exhibit"
   })
 })
 
-it("notes that a shown result belongs to another placement after switching tabs", async () => {
+it("takes the answer away when the text is placed somewhere else", async () => {
   const result: TryResult = {
     id: 8, ts: Date.now() / 1000, placement: "description", verdict: "allow", layer: "rules",
     reason: "", text: "Harmless sample", judge_reason: null, judge_called: false,
@@ -64,10 +53,22 @@ it("notes that a shown result belongs to another placement after switching tabs"
   })))
 
   render(<TryPage />)
-  fireEvent.change(screen.getByLabelText("Text to inspect"), { target: { value: "Harmless sample" } })
-  fireEvent.click(screen.getByRole("button", { name: /Run/ }))
-  await screen.findByRole("region", { name: "Inspection result" })
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Tool result" }))
-  fireEvent.click(screen.getByRole("tab", { name: "Tool result" }))
-  expect(await screen.findByText("This result is for Description. Click Run to check the text as Tool result.")).toBeVisible()
+  fireEvent.change(screen.getByLabelText("Text to check"), { target: { value: "Harmless sample" } })
+  fireEvent.click(screen.getByRole("button", { name: "Check" }))
+  await screen.findByRole("region", { name: "Result" })
+  fireEvent.click(screen.getByRole("button", { name: "Tool result" }))
+  expect(screen.queryByRole("region", { name: "Result" })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", { name: "Check" }))
+  await screen.findByRole("region", { name: "Result" })
+  expect(vi.mocked(fetch)).toHaveBeenCalledWith("/api/try", expect.objectContaining({ body: JSON.stringify({ text: "Harmless sample", placement: "result" }) }))
+})
+
+it("says which files are missing when the check can't start", async () => {
+  vi.stubGlobal("fetch", vi.fn((_path: string, options?: RequestInit) => Promise.resolve(options?.method === "POST"
+    ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, json: async () => ({ tries: [] }) })))
+
+  render(<TryPage />)
+  fireEvent.change(screen.getByLabelText("Text to check"), { target: { value: "Harmless sample" } })
+  fireEvent.click(screen.getByRole("button", { name: "Check" }))
+  expect(await screen.findByRole("alert")).toHaveTextContent("agentnanny.yaml and policy.yaml")
 })
