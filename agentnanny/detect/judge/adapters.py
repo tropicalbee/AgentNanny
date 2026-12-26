@@ -14,7 +14,8 @@ import openai
 from agentnanny.audit.redact import redact_text
 from agentnanny.detect.judge.settings import JudgeSettings
 
-_MAX_OUTPUT_TOKENS = 400
+# Reasoning models spend part of this before they answer; at 400 some replies were cut off.
+_MAX_OUTPUT_TOKENS = 1500
 _NO_KEY_PLACEHOLDER = "not-needed"
 
 

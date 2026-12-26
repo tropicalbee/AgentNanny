@@ -439,8 +439,10 @@ async def test_token_bucket_includes_output_cap_and_limits_each_attempt(
 ) -> None:
     client, url, response_body = adapter
     route = router.post(url).respond(200, json=response_body(verdict_json()))
+    # Room for exactly two calls: each counts one prompt token plus the whole output cap.
+    limit = 2 * (client.output_token_cap + 1)
     settings = JudgeSettings(
-        model="judge-model-x", timeout_s=1, deadline_s=120, tokens_per_minute=802
+        model="judge-model-x", timeout_s=1, deadline_s=120, tokens_per_minute=limit
     )
     policy = JudgeResilience(
         client, settings, clock=clock.read, sleep=clock.sleep, random_source=lambda: 0

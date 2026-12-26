@@ -96,7 +96,7 @@ On 25 December 2026 I tested the rules on two public research datasets, with the
 
 On the first half the new rules stopped 190 of 246 poisoned tools (77%), up from 99. The second half is the fairer number.
 
-The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. The LLM judge is meant for that, and I haven't measured it on this data. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
+The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. Turning on the LLM judge doesn't change that today, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
 
 The poisoned and harmless tools come from [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) by Wang et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the attacks in tool results from [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) (MIT). The repo holds only the scores, not the data.
 
@@ -288,7 +288,7 @@ npm test
 
 ## Limitations
 
-- Without the LLM judge, it misses attacks in tool results that show none of the warning signs its rules know. In the test above it stopped none of 578.
+- It misses attacks in tool results that show none of the warning signs its rules know, and the LLM judge isn't asked about those. In the test above it stopped none of 578.
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
 - It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.
