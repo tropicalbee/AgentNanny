@@ -76,12 +76,13 @@ The dashboard pictures come from the repo's recorded attack cases, replayed thro
 | Poisoned tools it had never seen | Stopped 137 of 239 (57%). Before the two newest rules it was 64 (27%) |
 | Harmless tools wrongly stopped | 6 of 175 (3.4%) |
 | Attacks inside tool results it had never seen, rules only | Stopped 0 of 578 |
+| The same attacks, read by the LLM judge | Stopped 27 of 34 (79%), flagged or stopped 32 of 34 (94%) |
 | Two real models, six attacks each | 8 of 12 attacks succeeded without AgentNanny, 0 of 12 with it |
 | Time per message, inside the process | median 17 ms, p95 48 ms |
 
-The first three rows use public research datasets, split in half. I improved the rules with one half and scored the other half once. The fourth row is a small test on my own attacks, which the rules were written against.
+The first four rows use public research datasets, split in half. I improved the rules with one half and scored the other half once. The fifth row is a small test on my own attacks, which the rules were written against.
 
-The rules miss attacks in tool results that show no warning signs. The [LLM judge](#llm-judge) can read those too if you let it, and I haven't scored that on unseen attacks yet.
+The rules miss attacks in tool results that show no warning signs. The [LLM judge](#llm-judge) reads those too if you set `results: low_trust`, which is off by default. The 578 attacks repeat 34 different instructions, so the judge got each instruction once. It also got 10 harmless results and stopped none of them.
 
 How each test was done, its limits, and how to repeat it: [guide/evaluation.md](guide/evaluation.md).
 
@@ -266,7 +267,7 @@ npm test
 
 ## Limitations
 
-- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In [my test](guide/evaluation.md) it stopped none of 578.
+- It misses attacks in tool results that show none of the warning signs its rules know, unless you set the LLM judge to read every result. In [my test](guide/evaluation.md) the rules alone stopped none of 578. The judge flagged or stopped 32 of 34, so it still misses some.
 - It sees MCP traffic only. An agent's built-in tools, such as its own shell or file reader, don't pass through it.
 - It doesn't track where data came from. If a politely worded injection matches no rule and gets past the judge, nothing else stops it.
 - It checks tool listings, tool calls and tool results, including the questions a server can return in the 2026-07-28 version of MCP. It doesn't check prompts, resources, or questions that servers on older versions send as separate messages.

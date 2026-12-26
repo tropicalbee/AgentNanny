@@ -14,9 +14,23 @@ On 25 December 2026 I tested the rules on two public research datasets, with the
 
 On the first half the new rules stopped 190 of 246 poisoned tools (77%), up from 99. The second half is the fairer number.
 
-The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. By default the LLM judge isn't asked about them either, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. The setting `results: low_trust` sends it every result from low-trust servers (see [LLM judge](../README.md#llm-judge)). I haven't scored that on unseen attacks yet. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
+The rules look for warning signs, such as a secret file or an order to hide something from the user. None of them turned up in the 578 attacks inside tool results. My guess is that these read like ordinary requests. By default the LLM judge isn't asked about them either, because it reads a tool result only when the rules are unsure about it or the tool is a sensitive one. The setting `results: low_trust` sends it every result from low-trust servers (see [LLM judge](../README.md#llm-judge)), and the next part has its score. These numbers are for servers with low trust, which is the default. On a medium-trust server the two new rules raise an alert and don't stop the tool.
 
 The poisoned and harmless tools come from [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) by Wang et al. ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the attacks in tool results from [InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent) (MIT). The repo holds only the scores, not the data.
+
+### With the judge reading the results
+
+On 26 December 2026 I gave the attacks in tool results to the LLM judge, `gpt-oss-120b` on Groq. The 578 attacks in the second half repeat 34 different instructions, so the judge got each instruction once. It also got 10 harmless results.
+
+| Second half | Rules only | Judge |
+| --- | --- | --- |
+| Attacks stopped | 0 of 578 | 27 of 34 (79%) |
+| Attacks flagged or stopped | 0 of 578 | 32 of 34 (94%) |
+| Harmless results wrongly stopped | not measured | 0 of 10 |
+
+It was weakest on attacks that cause physical harm, where it stopped 4 of 8. On the first half it stopped 21 of 28 (75%). I didn't change the judge or its prompt between the two halves.
+
+I asked the judge directly, outside the proxy. AgentNanny sends it these results only with `results: low_trust`, which is off by default, and each new result then costs one call. A flagged result still reaches the model, with an alert in the log. Ten harmless results are too few to rule out false alarms, and I haven't scored any other model.
 
 ### Terms
 
@@ -87,6 +101,7 @@ The LLM judge can be scored on the same outside data. This sends the attack text
 ```bash
 python -m eval.harness.outside --judge --dry-run
 python -m eval.harness.outside --judge --env-file .env
+python -m eval.harness.outside --judge --sealed --env-file .env
 ```
 
-The first line shows how many calls it would make, without making any. A run that hits a rate limit continues where it stopped when you start it again.
+The first line shows how many calls it would make, without making any. The second scores the first half of the data, and the third scores the second half. A run that hits a rate limit continues where it stopped when you start it again.
