@@ -6,13 +6,15 @@
 
 **Your agent trusts whatever its tools say. AgentNanny checks first.**
 
+[Website](https://agentnanny.onrender.com) | [Docs](https://agentnanny.onrender.com/docs.html)
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 ![MCP Streamable HTTP](https://img.shields.io/badge/MCP-Streamable_HTTP-black)
 ![React dashboard](https://img.shields.io/badge/Dashboard-React-149ECA)
 ![Docker sandbox](https://img.shields.io/badge/Sandbox-Docker-2496ED)
 
-<img src="assets/landing.webp" alt="A foggy road with a red and white barrier. The barrier lifts, and the road passes signs that name the attacks: tool poisoning and rug pull." width="100%">
+<a href="https://agentnanny.onrender.com"><img src="assets/landing.webp" alt="A foggy road with a red and white barrier. The barrier lifts, and the road passes signs that name the attacks: tool poisoning and rug pull." width="100%"></a>
 
 </div>
 
