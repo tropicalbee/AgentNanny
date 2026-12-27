@@ -4,7 +4,7 @@ import { useLayoutEffect } from "react"
 // lands on the same spot. A link to a chapter, such as docs.html#faq, goes to that chapter.
 export function useKeepPlace() {
   useLayoutEffect(() => {
-    const key = "place:" + location.pathname
+    const key = "place:" + location.pathname.replace("landing.html", "") // online, the landing page is also the home page
     const page = document.documentElement
     history.scrollRestoration = "manual"
 
